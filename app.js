@@ -668,7 +668,7 @@ function maybeShowVoucherIntro(existingUserDoc=false){
     supportText: 'Vėliau',
     supportAction: 'cancel',
     okText: 'Pridėti kuponą',
-    onOk: () => startVoucher(null),
+    onOk: () => openVoucherPicker(),
     align: 'center',
   };
 }
@@ -1214,7 +1214,7 @@ window._appNav = (tab) => {
   state.view=tab; render();
 };
 window._appStartNewItem = (mode) => {
-  if(!mode && state.listTab==='vouchers' && ['list','voucher-detail'].includes(state.view)){ startVoucher(null); return; }
+  if(!mode && state.listTab==='vouchers' && ['list','voucher-detail'].includes(state.view)){ openVoucherPicker(); return; }
   if(state.analyzing && state.view==='add'){
     requestAnalysisExit('list');
     return;
@@ -1725,6 +1725,19 @@ function renderPicker(){
   const docLimitReached = !canAttachNewDoc();
   const offline = !state.online;
 
+  if(state.pickerStep === 'voucher') return `<div class="picker-page">
+    <div class="page-header-sm"><button class="back-btn" id="pickerKindBack"><i class="ti ti-arrow-left"></i></button><h2>Naujas dovanų kuponas</h2></div>
+    <div class="picker-cards">
+      <button class="picker-card" id="voucherModeScan">
+        <div class="picker-icon" style="background:var(--accent-bg)"><i class="ti ti-camera" style="color:var(--accent)"></i></div>
+        <div><h3>Nuskaityti kuponą</h3><p>${offline?'Reikia interneto. Dabar galite įvesti rankiniu būdu.':aiExhausted?'Nemokami nuskaitymai išnaudoti. Toliau įveskite rankiniu būdu.':`Nufotografuokite kuponą – parduotuvę, sumą, kodą ir datą užpildysime už jus${!isPremium?` (liko ${aiLeft})`:''}.`}</p></div>
+      </button>
+      <button class="picker-card" id="voucherModeManual">
+        <div class="picker-icon" style="background:var(--green-bg)"><i class="ti ti-pencil" style="color:var(--green)"></i></div>
+        <div><h3>Įvesti rankiniu būdu</h3><p>Patys įrašykite parduotuvę, sumą, kodą ir galiojimo datą.</p></div>
+      </button>
+    </div>
+  </div>`;
   if(state.pickerStep !== 'purchase') return `<div class="picker-page">
     <div class="page-header-sm"><button class="back-btn" id="backBtn"><i class="ti ti-x"></i></button><h2>Ką pridėti?</h2></div>
     <div class="picker-cards">
@@ -2208,7 +2221,7 @@ function filterVoucherCards(){
   });
 }
 
-function startVoucher(editId){
+function startVoucher(editId, opts={}){
   const v = editId ? (state.vouchers||[]).find(x=>x.id===editId) : null;
   state.voucherForm = v ? {
     shop:v.shop||'', amount:v.amount||'', validUntil:v.validUntil||'', voucherCode:v.voucherCode||'', voucherPin:v.voucherPin||'', notes:v.notes||'',
@@ -2220,6 +2233,17 @@ function startVoucher(editId){
   state.voucherSaving = false;
   state.listTab = 'vouchers'; rememberListTab();
   state.view = 'voucher-form';
+  if(opts.scan){
+    renderSync();
+    state._vfSide = 'front';
+    requestAnimationFrame(()=>document.getElementById('vfPhotoInput')?.click());
+    return;
+  }
+  render();
+}
+function openVoucherPicker(){
+  state.pickerStep = 'voucher';
+  startNewItem(null);
   render();
 }
 function rememberListTab(){ try{ localStorage.setItem('galio_list_tab', state.listTab||'warranties'); }catch(e){} }
@@ -2601,8 +2625,15 @@ function attachVoucherEvents(on, onAll){
   onAll('.card[data-vid]','click',e=>{ state.voucherSelected = e.currentTarget.dataset.vid; state.voucherReveal = null; state.voucherUnlocked = null; state.view = 'voucher-detail'; render(); });
   on('voucherSearch','input',e=>{ state.voucherSearch = e.target.value; filterVoucherCards(); });
   if(document.getElementById('voucherSearch')) filterVoucherCards();
-  on('voucherAddEmptyBtn','click',()=>startVoucher(null));
-  on('kindVoucher','click',()=>{ discardPendingAdd(); startVoucher(null); });
+  on('voucherAddEmptyBtn','click',()=>openVoucherPicker());
+  on('kindVoucher','click',()=>{ state.pickerStep='voucher'; render(); });
+  on('voucherModeManual','click',()=>{ discardPendingAdd(); startVoucher(null); });
+  on('voucherModeScan','click',()=>{
+    if(!state.online){ offlineDialog('Nuskaitymui reikia interneto', 'Kupono nuskaitymui reikia interneto. Dabar galite įvesti duomenis rankiniu būdu.'); return; }
+    if(!canAttachNewDoc()){ showAppDialog('Dokumentų limitas pasiektas', `Nemokamame plane galima turėti iki ${FREE_DOC_LIMIT} dokumentų ar nuotraukų. Su Premium jų skaičius neribojamas.`, '', {hideSupport:true}); return; }
+    if(!isPremiumUser() && (state.userDoc?.aiUsesRemaining ?? AI_FREE_USES) <= 0){ showAppDialog('Nemokami nuskaitymai išnaudoti', `Išnaudojote ${AI_FREE_USES} nemokamus nuskaitymus. Kuponą galite įvesti rankiniu būdu arba užsisakyti Premium.`, '', {hideSupport:true}); return; }
+    discardPendingAdd(); startVoucher(null, {scan:true});
+  });
   on('kindPurchase','click',()=>{ state.pickerStep='purchase'; render(); });
   on('pickerKindBack','click',()=>{ state.pickerStep='kind'; render(); });
 
@@ -2616,7 +2647,7 @@ function attachVoucherEvents(on, onAll){
     onAll('[data-vfremove]','click',e=>{ if(e.currentTarget.dataset.vfremove==='back'){ f.backData=null; } else { f.docData=null; f.docMime=null; f.docFileName=null; f.docStoragePath=null; } render(); });
     on('vfScan','click',scanVoucher);
     on('vfSave','click',saveVoucher);
-    on('vfBack','click',()=>{ if(state.voucherScanning) return; const id = state.voucherEditId; state.voucherForm=null; state.voucherEditId=null; state.view = id ? 'voucher-detail' : 'list'; render(); });
+    on('vfBack','click',()=>{ if(state.voucherScanning) return; const id = state.voucherEditId; state.voucherForm=null; state.voucherEditId=null; if(id){ state.view='voucher-detail'; render(); } else openVoucherPicker(); });
   }
   if(state.view === 'voucher-detail'){
     const v = (state.vouchers||[]).find(x=>x.id===state.voucherSelected);
@@ -2755,7 +2786,7 @@ function renderSettings(){
 // Play app version comes from its build (?app=N); a plain browser tab always runs the latest web build.
 // Version shown to users: <Android app version>.<web release>. WEB_RELEASE goes up with every
 // web update (same number as the service worker cache, galio-vN in sw.js).
-const WEB_RELEASE = 168;
+const WEB_RELEASE = 169;
 const APP_VERSION_NAME = (()=>{
   let b=0; try{ b=parseInt(localStorage.getItem('galio_app_build')||'0',10)||0; }catch(e){}
   const base = b>=7 ? '1.6' : b>=6 ? '1.5' : b>0 ? '1.4' : '1.6'; // a plain browser tab runs the latest
