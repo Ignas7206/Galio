@@ -655,15 +655,15 @@ function maybeShowReturnFeatureIntro(existingUserDoc=false){
   };
 }
 function maybeShowVoucherIntro(existingUserDoc=false){
-  const seenKey = 'galio_voucher_intro_v2';
+  const seenKey = 'galio_voucher_intro_v3';
   try{
     const onboarded = localStorage.getItem('galio_onboarded') || localStorage.getItem('garantijos_onboarded');
     if(!existingUserDoc || !onboarded || state.appDialog || localStorage.getItem(seenKey)==='1') return;
     localStorage.setItem(seenKey,'1');
   }catch(e){ return; }
   state.appDialog = {
-    title: '🎁 Nauja: dovanų kuponai',
-    message: 'Kiek dovanų kuponų jau baigė galioti stalčiuje?\n\nNufotografuokite kuponą – Galio saugos jo sumą, kodą ir galiojimo datą, o su Premium primins, kol dar spėsite jį panaudoti.',
+    title: 'Nauja: dovanų kuponai',
+    message: 'Dabar Galio galima išsaugoti ir dovanų kuponus – parduotuvę, sumą, kodą ir galiojimo datą. Kodas visada bus telefone, o su Premium gausite priminimą, kol kuponas dar galioja.',
     supportDraft: '',
     supportText: 'Vėliau',
     supportAction: 'cancel',
@@ -2624,7 +2624,7 @@ function renderSettings(){
 // Play app version comes from its build (?app=N); a plain browser tab always runs the latest web build.
 // Version shown to users: <Android app version>.<web release>. WEB_RELEASE goes up with every
 // web update (same number as the service worker cache, galio-vN in sw.js).
-const WEB_RELEASE = 161;
+const WEB_RELEASE = 162;
 const APP_VERSION_NAME = (()=>{
   let b=0; try{ b=parseInt(localStorage.getItem('galio_app_build')||'0',10)||0; }catch(e){}
   const base = b>=7 ? '1.6' : b>=6 ? '1.5' : b>0 ? '1.4' : '1.6'; // a plain browser tab runs the latest
