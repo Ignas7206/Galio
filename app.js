@@ -2236,9 +2236,9 @@ function renderVoucherForm(){
       <p class="form-label-section">Kodas</p>
       <div class="form-section">
         <div class="form-field"><label>Kupono kodas</label><input type="text" id="vf_code" maxlength="100" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Jei kupone yra kodas" value="${esc(f.voucherCode)}" /></div>
-        <div class="form-field"><label>PIN</label><input type="text" id="vf_pin" maxlength="30" autocomplete="off" inputmode="numeric" spellcheck="false" placeholder="Jei yra" value="${esc(f.voucherPin)}" /></div>
+        <div class="form-field"><label>Kupono PIN</label><input type="text" id="vf_pin" maxlength="30" autocomplete="off" inputmode="numeric" spellcheck="false" placeholder="Jei kuponui yra PIN (dažnai reikia perkant internetu)" value="${esc(f.voucherPin)}" /></div>
       </div>
-      <p style="font-size:13px;color:var(--text3);margin:-6px 2px 14px;line-height:1.4">Kodas ir PIN kortelėje rodomi paslėpti. Atidengti juos galėsite tik patvirtinę pirštu, veidu ar telefono užrakto kodu.</p>
+      <p style="font-size:13px;color:var(--text3);margin:-6px 2px 14px;line-height:1.4">Kupono kodas ir PIN Galio rodomi paslėpti. Atidengti juos galėsite patvirtinę pirštu, veidu ar telefono užrakto kodu.</p>
       <p class="form-label-section">Nuotrauka</p>
       <div class="item-photo-area">${photo}<input type="file" id="vfPhotoInput" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" style="display:none" /></div>
       <p class="form-label-section">Pastabos</p>
@@ -2358,7 +2358,7 @@ function renderVoucherDetail(){
     {i:'ti-calendar-due', l:'Galioja iki', v:v.validUntil ? fmtDate(v.validUntil) : 'Nenurodyta'},
     ...(v.used && v.usedAt ? [{i:'ti-circle-check', l:'Panaudotas', v:fmtDate(String(v.usedAt).slice(0,10))}] : []),
   ].map(r=>`<div class="detail-row"><i class="ti ${r.i}"></i><span class="dr-label">${esc(r.l)}</span><span class="dr-val">${esc(r.v)}</span></div>`).join('');
-  const codes = voucherCodeRow('Kodas', v.voucherCode, 'code', v.id) + voucherCodeRow('PIN', v.voucherPin, 'pin', v.id);
+  const codes = voucherCodeRow('Kodas', v.voucherCode, 'code', v.id) + voucherCodeRow('Kupono PIN', v.voucherPin, 'pin', v.id);
   return `<div>
     <div class="page-header-sm">
       <button class="back-btn" id="vdBack"><i class="ti ti-arrow-left"></i></button>
@@ -2624,7 +2624,7 @@ function renderSettings(){
 // Play app version comes from its build (?app=N); a plain browser tab always runs the latest web build.
 // Version shown to users: <Android app version>.<web release>. WEB_RELEASE goes up with every
 // web update (same number as the service worker cache, galio-vN in sw.js).
-const WEB_RELEASE = 162;
+const WEB_RELEASE = 163;
 const APP_VERSION_NAME = (()=>{
   let b=0; try{ b=parseInt(localStorage.getItem('galio_app_build')||'0',10)||0; }catch(e){}
   const base = b>=7 ? '1.6' : b>=6 ? '1.5' : b>0 ? '1.4' : '1.6'; // a plain browser tab runs the latest
