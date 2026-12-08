@@ -663,9 +663,7 @@ function maybeShowVoucherIntro(existingUserDoc=false){
   }catch(e){ return; }
   state.appDialog = {
     title: '🎁 Nauja: dovanų kuponai',
-    message: 'Kiek dovanų kuponų jau baigė galioti stalčiuje?
-
-Nufotografuokite kuponą – Galio saugos jo sumą, kodą ir galiojimo datą, o su Premium primins, kol dar spėsite jį panaudoti.',
+    message: 'Kiek dovanų kuponų jau baigė galioti stalčiuje?\n\nNufotografuokite kuponą – Galio saugos jo sumą, kodą ir galiojimo datą, o su Premium primins, kol dar spėsite jį panaudoti.',
     supportDraft: '',
     supportText: 'Vėliau',
     supportAction: 'cancel',
@@ -2626,7 +2624,7 @@ function renderSettings(){
 // Play app version comes from its build (?app=N); a plain browser tab always runs the latest web build.
 // Version shown to users: <Android app version>.<web release>. WEB_RELEASE goes up with every
 // web update (same number as the service worker cache, galio-vN in sw.js).
-const WEB_RELEASE = 160;
+const WEB_RELEASE = 161;
 const APP_VERSION_NAME = (()=>{
   let b=0; try{ b=parseInt(localStorage.getItem('galio_app_build')||'0',10)||0; }catch(e){}
   const base = b>=7 ? '1.6' : b>=6 ? '1.5' : b>0 ? '1.4' : '1.6'; // a plain browser tab runs the latest

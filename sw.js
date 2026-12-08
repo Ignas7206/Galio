@@ -1,4 +1,4 @@
-const CACHE = 'galio-v160';
+const CACHE = 'galio-v161';
 const BASE = '/Galio';
 const ASSETS = [
   BASE + '/icon-192.png',
