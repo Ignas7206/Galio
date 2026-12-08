@@ -2098,7 +2098,7 @@ function renderDetail(){
 // list (state.vouchers); state.items keeps only warranties, so warranty code never sees them.
 const VOUCHER_CATEGORY = 'Dovanų kuponas';
 const VOUCHER_NOTIFY_DAYS = [30, 7, 1];
-function emptyVoucherForm(){ return { shop:'', amount:'', validUntil:'', voucherCode:'', voucherPin:'', notes:'', docData:null, docMime:null, docFileName:null, docStoragePath:null }; }
+function emptyVoucherForm(){ return { shop:'', amount:'', validUntil:'', voucherCode:'', voucherPin:'', notes:'', docData:null, docMime:null, docFileName:null, docStoragePath:null, backData:null }; }
 function setEntries(arr){
   state.items = arr.filter(i=>i.kind!=='voucher');
   state.vouchers = arr.filter(i=>i.kind==='voucher');
@@ -2203,7 +2203,9 @@ function startVoucher(editId){
   state.voucherForm = v ? {
     shop:v.shop||'', amount:v.amount||'', validUntil:v.validUntil||'', voucherCode:v.voucherCode||'', voucherPin:v.voucherPin||'', notes:v.notes||'',
     docData:v.docUrl||null, docMime:v.docMime||null, docFileName:v.docFileName||null, docStoragePath:v.docStoragePath||null,
+    backData:v.itemPhotoUrl||null,
   } : emptyVoucherForm();
+  state.voucherScanned = false; state.voucherScanning = false;
   state.voucherEditId = v ? v.id : null;
   state.voucherSaving = false;
   state.listTab = 'vouchers'; rememberListTab();
@@ -2211,49 +2213,68 @@ function startVoucher(editId){
   render();
 }
 function rememberListTab(){ try{ localStorage.setItem('galio_list_tab', state.listTab||'warranties'); }catch(e){} }
+function voucherPhotoSlot(side, data){
+  const label = side === 'front' ? 'Priekinė pusė' : 'Galinė pusė';
+  if(data) return `<div style="position:relative">
+      <img src="${esc(data)}" alt="${label}" style="width:100%;height:150px;object-fit:cover;border-radius:var(--radius);background:var(--bg2);display:block" />
+      <span style="position:absolute;left:8px;bottom:8px;background:rgba(0,0,0,.6);color:#fff;font-size:12px;font-weight:600;padding:3px 8px;border-radius:8px">${label}</span>
+      <button type="button" data-vfremove="${side}" aria-label="Pašalinti nuotrauką" style="position:absolute;top:6px;right:6px;width:32px;height:32px;border-radius:50%;border:none;background:rgba(0,0,0,.6);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer"><i class="ti ti-x"></i></button>
+    </div>`;
+  return `<button type="button" data-vfphoto="${side}" style="width:100%;height:150px;border:1.5px dashed var(--border2);border-radius:var(--radius);background:var(--bg2);color:var(--text2);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;cursor:pointer;font:inherit">
+      <i class="ti ti-camera" style="font-size:26px;color:var(--accent)"></i>
+      <span style="font-size:14px;font-weight:600;color:var(--text)">${label}</span>
+      ${side === 'back' ? '<span style="font-size:12px">jei data ar kodas kitoje pusėje</span>' : ''}
+    </button>`;
+}
+function voucherScanLeftText(){
+  if(isPremiumUser()) return '';
+  const left = state.userDoc?.aiUsesRemaining ?? AI_FREE_USES;
+  return left > 0 ? ` (liko ${left})` : '';
+}
 function renderVoucherForm(){
   const f = state.voucherForm || emptyVoucherForm();
   const editing = !!state.voucherEditId;
-  const photo = f.docData
-    ? `<div style="position:relative"><img src="${esc(f.docData)}" style="width:100%;max-height:260px;object-fit:contain;border-radius:var(--radius);background:var(--bg2);display:block" alt="" />
-        <button type="button" id="vfPhotoRemove" aria-label="Pašalinti nuotrauką" style="position:absolute;top:8px;right:8px;width:34px;height:34px;border-radius:50%;border:none;background:rgba(0,0,0,.6);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer"><i class="ti ti-x"></i></button></div>`
-    : `<button type="button" class="item-photo-empty" id="vfPhotoBtn" style="width:100%;border:1.5px dashed var(--border2);text-align:left">
-        <i class="ti ti-camera"></i>
-        <span><strong>Pridėti kupono nuotrauką</strong><small>Neprivaloma. Bus po ranka, jei parduotuvė paprašys parodyti kuponą.</small></span>
-      </button>`;
+  const newPhotos = [f.docData, f.backData].some(isDataUrl);
+  const scanBtn = state.voucherScanning
+    ? `<div class="analyzing-row" style="justify-content:center;margin-top:12px"><div class="spinner"></div><span style="font-size:15px;color:var(--text2)">Kuponas nuskaitomas…</span></div>`
+    : newPhotos && !state.voucherScanned
+    ? `<button type="button" class="save-btn" id="vfScan" style="margin-top:12px"><i class="ti ti-sparkles" style="margin-right:6px"></i>Užpildyti iš nuotraukų${voucherScanLeftText()}</button>`
+    : '';
   return `<div>
     <div class="page-header-sm">
       <button class="back-btn" id="vfBack"><i class="ti ti-x"></i></button>
       <h2>${editing ? 'Redaguoti kuponą' : 'Naujas dovanų kuponas'}</h2>
     </div>
     <div class="form-body">
+      <p class="form-label-section">Nuotraukos</p>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${voucherPhotoSlot('front', f.docData)}${voucherPhotoSlot('back', f.backData)}</div>
+      <input type="file" id="vfPhotoInput" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" style="display:none" />
+      ${scanBtn}
+      <p style="font-size:13px;color:var(--text3);margin:10px 2px 16px;line-height:1.4">${newPhotos && !state.voucherScanned ? 'Parduotuvę, sumą, kodą ir datą užpildysime už jus – lieka tik patikrinti.' : 'Nufotografuokite kuponą arba įveskite duomenis patys.'}</p>
       <p class="form-label-section">Kuponas</p>
       <div class="form-section">
         <div class="form-field"><label>Parduotuvė</label><input type="text" id="vf_shop" maxlength="100" placeholder="pvz. Senukai, Lemona..." value="${esc(f.shop)}" /></div>
         <div class="form-field"><label>Suma</label><input type="text" id="vf_amount" maxlength="30" inputmode="decimal" placeholder="pvz. 50" value="${esc(String(f.amount||'').replace(/\s*€\s*$/,''))}" /></div>
         <div class="form-field"><label>Galioja iki</label><input type="date" id="vf_validUntil" value="${esc(f.validUntil)}" /></div>
-      </div>
-      <p class="form-label-section">Kodas</p>
-      <div class="form-section">
         <div class="form-field"><label>Kupono kodas</label><input type="text" id="vf_code" maxlength="100" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Jei kupone yra kodas" value="${esc(f.voucherCode)}" /></div>
       </div>
-      <p style="font-size:13px;color:var(--text3);margin:-6px 2px 14px;line-height:1.4">Kodas ir kupono nuotrauka Galio rodomi uždengti. Atidengti juos galėsite patvirtinę pirštu, veidu ar telefono užrakto kodu.</p>
-      <p class="form-label-section">Nuotrauka</p>
-      <div class="item-photo-area">${photo}<input type="file" id="vfPhotoInput" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" style="display:none" /></div>
+      <p style="font-size:13px;color:var(--text3);margin:-6px 2px 14px;line-height:1.4">Kodas ir nuotraukos Galio rodomi uždengti. Atidengti juos galėsite patvirtinę pirštu, veidu ar telefono užrakto kodu.</p>
       <p class="form-label-section">Pastabos</p>
       <div class="form-section"><div class="form-field"><textarea id="vf_notes" rows="3" maxlength="1000" placeholder="pvz. gautas dovanų, galioja tik el. parduotuvėje">${esc(f.notes)}</textarea></div></div>
       <div style="height:90px"></div>
     </div>
     <div class="fixed-bar" style="position:fixed;bottom:65px;left:0;right:0;padding:10px 16px;background:var(--bg);border-top:0.5px solid var(--border);z-index:50">
-      <button class="save-btn" id="vfSave" ${f.shop.trim() && !state.voucherSaving ? '' : 'disabled'}>${state.voucherSaving ? 'Saugoma...' : 'Išsaugoti'}</button>
+      <button class="save-btn" id="vfSave" ${f.shop.trim() && !state.voucherSaving && !state.voucherScanning ? '' : 'disabled'}>${state.voucherSaving ? 'Saugoma...' : 'Išsaugoti'}</button>
     </div>
   </div>`;
 }
-async function handleVoucherPhoto(file){
+async function handleVoucherPhoto(file, side){
   if(!file) return;
   const f = state.voucherForm;
-  const hadPhoto = !!(state.voucherEditId && (state.vouchers||[]).find(v=>v.id===state.voucherEditId)?.docUrl);
-  if(!hadPhoto && !canAttachNewDoc()){
+  if(!f) return;
+  // The front photo counts towards the free plan's photo limit, like a receipt.
+  const hadFront = !!(state.voucherEditId && (state.vouchers||[]).find(v=>v.id===state.voucherEditId)?.docUrl);
+  if(side === 'front' && !hadFront && !canAttachNewDoc()){
     showAppDialog('Dokumentų limitas pasiektas', `Nemokamame plane galima turėti iki ${FREE_DOC_LIMIT} dokumentų ar nuotraukų. Su Premium jų skaičius neribojamas.`, '', {hideSupport:true});
     return;
   }
@@ -2265,13 +2286,87 @@ async function handleVoucherPhoto(file){
   try{
     const raw = await new Promise((res,rej)=>{ const r=new FileReader(); r.onload=()=>res(r.result); r.onerror=rej; r.readAsDataURL(file); });
     const out = await compressImage(raw, 1600, 0.82);
-    f.docData = out; f.docMime = 'image/jpeg'; f.docFileName = file.name || 'kuponas.jpg'; f.docStoragePath = null;
+    if(side === 'back'){ f.backData = out; }
+    else { f.docData = out; f.docMime = 'image/jpeg'; f.docFileName = file.name || 'kuponas.jpg'; f.docStoragePath = null; }
+    state.voucherScanned = false;
     render();
   }catch(e){ toast('Nepavyko apdoroti nuotraukos'); }
 }
+async function scanVoucher(){
+  const f = state.voucherForm;
+  if(!f || state.voucherScanning) return;
+  if(!state.online){ offlineDialog('Nuskaitymui reikia interneto', 'Kupono nuskaitymui reikia interneto. Duomenis galite įvesti patys.'); return; }
+  if(!state.user.emailVerified){ toast('Patvirtinkite el. paštą, kad galėtumėte nuskaityti dokumentus'); return; }
+  const isPremium = isPremiumUser();
+  if(!isPremium && (state.userDoc?.aiUsesRemaining ?? AI_FREE_USES) <= 0){
+    showAppDialog('Nemokami nuskaitymai išnaudoti', `Išnaudojote ${AI_FREE_USES} nemokamus nuskaitymus. Duomenis galite įvesti patys arba užsisakyti Premium.`, '', {hideSupport:true});
+    return;
+  }
+  if(isPremium){
+    const today_ = new Date().toISOString().slice(0,10), month = today_.slice(0,7);
+    const dayCount = state.userDoc?.aiDayKey===today_ ? (state.userDoc?.aiDayCount||0) : 0;
+    const monthCount = state.userDoc?.aiMonthKey===month ? (state.userDoc?.aiMonthCount||0) : 0;
+    if(dayCount >= PREMIUM_DAILY_LIMIT){ toast(`Pasiektas dienos limitas (${PREMIUM_DAILY_LIMIT} analizių). Pabandykite rytoj.`); return; }
+    if(monthCount >= PREMIUM_MONTHLY_LIMIT){ toast(`Pasiektas mėnesio limitas (${PREMIUM_MONTHLY_LIMIT}/mėn.).`); return; }
+  }
+  const images = [f.docData, f.backData].filter(isDataUrl)
+    .map(d=>({ type:'image', source:{ type:'base64', media_type:'image/jpeg', data:d.split(',')[1] } }));
+  if(!images.length) return;
+  state.voucherScanning = true; render();
+  try{
+    const idToken = await state.user.getIdToken();
+    const res = await fetch(WORKER_URL, { method:'POST', headers:{ 'Content-Type':'application/json', 'Authorization':`Bearer ${idToken}` },
+      body: JSON.stringify({ scan:'voucher', max_tokens:600, messages:[{ role:'user', content:[...images, { type:'text', text:
+`Tai dovanų kupono ar dovanų kortelės nuotrauka${images.length>1?'os (abi pusės)':''}. Rašyk tik tai, kas aiškiai matoma, nieko nespėliok.
+isVoucher: true, jei tai dovanų kuponas, dovanų kortelė ar dovanų čekis; kitaip false.
+shop: parduotuvė ar įmonė, kurioje kuponą galima panaudoti, trumpai (pvz. „Senukai“), arba null.
+amount: suma skaičiumi be valiutos (pvz. „50“ arba „25,50“), arba null.
+validUntil: galiojimo pabaigos data formatu YYYY-MM-DD. Jei parašyta „galioja N mėn. nuo išdavimo“ ir matoma išdavimo data – apskaičiuok. Jei datos nėra – null.
+code: kupono kodas ar numeris tiksliai kaip parašyta (dažniausiai prie brūkšninio ar QR kodo), arba null.
+notes: viena svarbi naudojimo sąlyga lietuviškai (pvz. „galioja tik el. parduotuvėje“), iki 120 simbolių, arba null.` }]}] }),
+    });
+    if(res.status===401){ toast('Sesija pasibaigė, prisijunkite iš naujo'); return; }
+    if(res.status===403){ toast('Patvirtinkite el. paštą, kad galėtumėte nuskaityti dokumentus'); return; }
+    if(res.status===429){ let m='Pasiektas nuskaitymų limitas'; try{ m=(await res.json()).error||m; }catch(e){} toast(m, 6000); return; }
+    if(!res.ok){ toast('Nepavyko nuskaityti. Bandykite dar kartą arba įveskite duomenis patys.'); return; }
+    await chargeAiUsageNow();
+    const data = await res.json();
+    const p = JSON.parse((data.content||[]).map(c=>c.text||'').join('').replace(/```json|```/g,'').trim());
+    state.voucherScanned = true;
+    if(p.isVoucher === false){ showAppDialog('Kuponas neatpažintas', 'Nuotraukoje dovanų kupono atpažinti nepavyko. Įveskite duomenis patys arba nufotografuokite iš arčiau.', '', {hideSupport:true}); return; }
+    const filled = [];
+    const put = (key, val, label) => { if(val && !String(f[key]||'').trim()){ f[key] = val; filled.push(label); } };
+    put('shop', p.shop && String(p.shop).slice(0,100), 'parduotuvė');
+    put('amount', p.amount && String(p.amount).replace(/\s*€\s*$/,'').slice(0,30), 'suma');
+    put('validUntil', /^\d{4}-\d{2}-\d{2}$/.test(p.validUntil||'') ? p.validUntil : null, 'data');
+    put('voucherCode', p.code && String(p.code).slice(0,100), 'kodas');
+    put('notes', p.notes && String(p.notes).slice(0,1000), 'pastabos');
+    toast(filled.length ? 'Užpildyta – patikrinkite duomenis' : 'Naujų duomenų nerasta – įveskite patys', 5000);
+    if(!f.validUntil) setTimeout(()=>toast('Galiojimo datos nuotraukoje nerasta. Jei ji kitoje pusėje, pridėkite ir tos pusės nuotrauką.', 6000), 5200);
+  }catch(e){
+    toast('Nepavyko nuskaityti. Bandykite dar kartą arba įveskite duomenis patys.');
+  }finally{
+    state.voucherScanning = false; render();
+  }
+}
+// Front photo → doc fields (counts towards the free photo limit); back photo → item photo fields.
+async function saveVoucherPhoto(col, id, data, existingUrl, existingPath, side){
+  const fields = side === 'back'
+    ? ['itemPhotoUrl','itemPhotoMime','itemPhotoFileName','itemPhotoStoragePath']
+    : ['docUrl','docMime','docFileName','docStoragePath'];
+  if((data||null) === (existingUrl||null)) return;
+  if(data && isDataUrl(data)){
+    const path = side === 'back' ? `users/${state.user.uid}/item-photos/${id}.jpg` : `users/${state.user.uid}/documents/${id}.jpg`;
+    const url = await uploadDataUrlToStorage(path, data, 'image/jpeg');
+    await updateDoc(doc(col, id), { [fields[0]]:url, [fields[1]]:'image/jpeg', [fields[2]]: side==='back'?'kuponas-galas.jpg':'kuponas.jpg', [fields[3]]:path });
+  }else if(!data){
+    await updateDoc(doc(col, id), { [fields[0]]:null, [fields[1]]:null, [fields[2]]:null, [fields[3]]:null });
+    if(existingPath){ try{ await deleteObject(ref(storage, existingPath)); }catch(e){} }
+  }
+}
 async function saveVoucher(){
   const f = state.voucherForm;
-  if(!f || !f.shop.trim() || state.voucherSaving) return;
+  if(!f || !f.shop.trim() || state.voucherSaving || state.voucherScanning) return;
   const isCloud = state.storageMode === 'cloud';
   if(isCloud && !state.online){ offlineDialog('Kuponui išsaugoti reikia interneto', 'Įrašai laikomi Galio saugykloje. Išsaugoti galėsite, kai vėl bus interneto ryšys.'); return; }
   if(isCloud && !isPremiumUser()){ showAppDialog('Reikia Premium', 'Prieš pridėdami ar keisdami įrašus atnaujinkite Premium arba perkelkite esamus įrašus į šį įrenginį.', ''); return; }
@@ -2282,7 +2377,6 @@ async function saveVoucher(){
     amount, validUntil:f.validUntil||'', voucherCode:(f.voucherCode||'').trim().slice(0,100), voucherPin:(f.voucherPin||'').trim().slice(0,30),
     notes:(f.notes||'').slice(0,1000),
   };
-  const photoChanged = (f.docData||null) !== (existing?.docUrl||null);
   state.voucherSaving = true; render();
   try{
     if(isCloud){
@@ -2292,26 +2386,24 @@ async function saveVoucher(){
         await updateDoc(doc(col, id), payload);
       }else{
         const ref_ = await addDoc(col, { ...payload, used:false, usedAt:null, notifyEnabled:true, notifyDays:VOUCHER_NOTIFY_DAYS,
-          docUrl:null, docMime:null, docFileName:null, docStoragePath:null, createdAtMs:Date.now(), createdAt:serverTimestamp() });
+          docUrl:null, docMime:null, docFileName:null, docStoragePath:null,
+          itemPhotoUrl:null, itemPhotoMime:null, itemPhotoFileName:null, itemPhotoStoragePath:null,
+          createdAtMs:Date.now(), createdAt:serverTimestamp() });
         id = ref_.id;
         await updateDoc(doc(db,'users',state.user.uid), { itemCount: increment(1) });
       }
-      if(photoChanged){
-        if(f.docData && isDataUrl(f.docData)){
-          const path = `users/${state.user.uid}/documents/${id}.jpg`;
-          const url = await uploadDataUrlToStorage(path, f.docData, 'image/jpeg');
-          await updateDoc(doc(col, id), { docUrl:url, docMime:'image/jpeg', docFileName:f.docFileName||'kuponas.jpg', docStoragePath:path });
-        }else if(!f.docData){
-          await updateDoc(doc(col, id), { docUrl:null, docMime:null, docFileName:null, docStoragePath:null });
-          if(existing?.docStoragePath){ try{ await deleteObject(ref(storage, existing.docStoragePath)); }catch(e){} }
-        }
-      }
+      await saveVoucherPhoto(col, id, f.docData, existing?.docUrl, existing?.docStoragePath, 'front');
+      await saveVoucherPhoto(col, id, f.backData, existing?.itemPhotoUrl, existing?.itemPhotoStoragePath, 'back');
       state.voucherSelected = id;
     }else{
+      const photos = {
+        docUrl:f.docData||null, docMime:f.docData?'image/jpeg':null, docFileName:f.docData?(f.docFileName||'kuponas.jpg'):null,
+        itemPhotoUrl:f.backData||null, itemPhotoMime:f.backData?'image/jpeg':null, itemPhotoFileName:f.backData?'kuponas-galas.jpg':null,
+      };
       const item = existing
-        ? { ...existing, ...payload, docUrl:f.docData||null, docMime:f.docData?f.docMime:null, docFileName:f.docData?f.docFileName:null }
-        : { ...payload, id:genLocalId(), used:false, usedAt:null, notifyEnabled:true, notifyDays:VOUCHER_NOTIFY_DAYS,
-            docUrl:f.docData||null, docMime:f.docData?f.docMime:null, docFileName:f.docData?f.docFileName:null, docStoragePath:null, createdAtMs:Date.now() };
+        ? { ...existing, ...payload, ...photos }
+        : { ...payload, ...photos, id:genLocalId(), used:false, usedAt:null, notifyEnabled:true, notifyDays:VOUCHER_NOTIFY_DAYS,
+            docStoragePath:null, itemPhotoStoragePath:null, createdAtMs:Date.now() };
       await localPut(state.user.uid, item);
       state.vouchers = existing ? state.vouchers.map(v=>v.id===item.id?item:v) : [item, ...(state.vouchers||[])];
       state.voucherSelected = item.id;
@@ -2348,14 +2440,16 @@ function renderVoucherDetail(){
   }[st];
   const amount = fmtAmount(v.amount);
   const doc = entryDoc(v);
-  const photo = !doc.docUrl ? '' : !canViewDoc(v)
+  const sides = [doc.docUrl, v.itemPhotoUrl].filter(Boolean);
+  const photo = !sides.length ? '' : (doc.docUrl && !canViewDoc(v))
     ? `<div class="detail-section" style="margin-top:14px"><div class="media-label">Kupono nuotrauka</div>${lockedDocHtml(false)}</div>`
     : state.voucherUnlocked === v.id
-    ? `<div class="detail-section" style="margin-top:14px"><div class="media-label">Kupono nuotrauka</div><img src="${esc(doc.docUrl)}" id="vPhoto" class="detail-media-img" alt="" style="cursor:pointer" /></div>`
-    : `<div class="detail-section" style="margin-top:14px"><div class="media-label">Kupono nuotrauka</div>
+    ? `<div class="detail-section" style="margin-top:14px"><div class="media-label">${sides.length>1?'Kupono nuotraukos':'Kupono nuotrauka'}</div>
+        <div style="display:grid;grid-template-columns:${sides.length>1?'1fr 1fr':'1fr'};gap:10px">${sides.map((u,k)=>`<img src="${esc(u)}" data-vphoto="${k}" class="detail-media-img" alt="" style="cursor:pointer;margin:0" />`).join('')}</div></div>`
+    : `<div class="detail-section" style="margin-top:14px"><div class="media-label">${sides.length>1?'Kupono nuotraukos':'Kupono nuotrauka'}</div>
         <button type="button" id="vPhotoShow" style="position:relative;display:block;width:100%;padding:0;border:none;border-radius:var(--radius);overflow:hidden;background:var(--bg2);cursor:pointer">
-          <img src="${esc(doc.docUrl)}" alt="" style="display:block;width:100%;max-height:220px;object-fit:cover;filter:blur(22px) brightness(.7);transform:scale(1.15)" />
-          <span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:8px;color:#fff;font-size:15px;font-weight:600"><i class="ti ti-eye" style="font-size:20px"></i>Rodyti nuotrauką</span>
+          <img src="${esc(sides[0])}" alt="" style="display:block;width:100%;max-height:220px;object-fit:cover;filter:blur(22px) brightness(.7);transform:scale(1.15)" />
+          <span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:8px;color:#fff;font-size:15px;font-weight:600"><i class="ti ti-eye" style="font-size:20px"></i>Rodyti ${sides.length>1?'nuotraukas':'nuotrauką'}</span>
         </button></div>`;
   const rows = [
     {i:'ti-building-store', l:'Parduotuvė', v:v.shop||'—'},
@@ -2414,6 +2508,7 @@ function deleteVoucher(){
         await deleteDoc(doc(db,'users',state.user.uid,'warranties',id));
         await updateDoc(doc(db,'users',state.user.uid), { itemCount: increment(-1) });
         if(v.docStoragePath){ try{ await deleteObject(ref(storage, v.docStoragePath)); }catch(e){} }
+        if(v.itemPhotoStoragePath){ try{ await deleteObject(ref(storage, v.itemPhotoStoragePath)); }catch(e){} }
       }else{
         await localDelete(state.user.uid, id);
         state.vouchers = state.vouchers.filter(x=>x.id!==id);
@@ -2487,19 +2582,20 @@ function attachVoucherEvents(on, onAll){
     const bind = (id, key) => on(id, 'input', e=>{ f[key] = e.target.value; const b=document.getElementById('vfSave'); if(b) b.disabled = !f.shop.trim() || state.voucherSaving; });
     bind('vf_shop','shop'); bind('vf_amount','amount'); bind('vf_validUntil','validUntil'); bind('vf_code','voucherCode'); bind('vf_notes','notes');
     on('vf_validUntil','change',e=>{ f.validUntil = e.target.value; });
-    on('vfPhotoBtn','click',()=>document.getElementById('vfPhotoInput')?.click());
-    on('vfPhotoInput','change',e=>{ const file = e.target.files?.[0]; e.target.value=''; handleVoucherPhoto(file); });
-    on('vfPhotoRemove','click',()=>{ f.docData=null; f.docMime=null; f.docFileName=null; f.docStoragePath=null; render(); });
+    onAll('[data-vfphoto]','click',e=>{ state._vfSide = e.currentTarget.dataset.vfphoto; document.getElementById('vfPhotoInput')?.click(); });
+    on('vfPhotoInput','change',e=>{ const file = e.target.files?.[0]; e.target.value=''; handleVoucherPhoto(file, state._vfSide||'front'); });
+    onAll('[data-vfremove]','click',e=>{ if(e.currentTarget.dataset.vfremove==='back'){ f.backData=null; } else { f.docData=null; f.docMime=null; f.docFileName=null; f.docStoragePath=null; } render(); });
+    on('vfScan','click',scanVoucher);
     on('vfSave','click',saveVoucher);
-    on('vfBack','click',()=>{ const id = state.voucherEditId; state.voucherForm=null; state.voucherEditId=null; state.view = id ? 'voucher-detail' : 'list'; render(); });
+    on('vfBack','click',()=>{ if(state.voucherScanning) return; const id = state.voucherEditId; state.voucherForm=null; state.voucherEditId=null; state.view = id ? 'voucher-detail' : 'list'; render(); });
   }
   if(state.view === 'voucher-detail'){
     const v = (state.vouchers||[]).find(x=>x.id===state.voucherSelected);
     on('vdBack','click',()=>{ state.voucherReveal=null; state.voucherUnlocked=null; state.view='list'; render(); });
-    on('vdEdit','click',async ()=>{ if(!(v?.voucherCode || v?.voucherPin || v?.docUrl) || await unlockVoucher()){ state.voucherReveal=null; startVoucher(state.voucherSelected); } });
+    on('vdEdit','click',async ()=>{ if(!(v?.voucherCode || v?.voucherPin || v?.docUrl || v?.itemPhotoUrl) || await unlockVoucher()){ state.voucherReveal=null; startVoucher(state.voucherSelected); } });
     on('vdUsed','click',toggleVoucherUsed);
     on('vdDelete','click',deleteVoucher);
-    on('vPhoto','click',()=>{ if(v?.docUrl && canViewDoc(v) && state.voucherUnlocked===v.id){ state.lightbox = v.docUrl; render(); } });
+    onAll('[data-vphoto]','click',e=>{ const u = [v?.docUrl, v?.itemPhotoUrl].filter(Boolean)[+e.currentTarget.dataset.vphoto]; if(u && state.voucherUnlocked===v.id){ state.lightbox = u; render(); } });
     on('vPhotoShow','click',async ()=>{ if(await unlockVoucher()) render(); });
     onAll('[data-vreveal]','click',async e=>{ const k = `${state.voucherSelected}:${e.currentTarget.dataset.vreveal}`; if(state.voucherReveal===k){ state.voucherReveal=null; render(); return; } if(!(await unlockVoucher())) return; state.voucherReveal = k; render(); });
     onAll('[data-vcopy]','click',async e=>{
@@ -2630,7 +2726,7 @@ function renderSettings(){
 // Play app version comes from its build (?app=N); a plain browser tab always runs the latest web build.
 // Version shown to users: <Android app version>.<web release>. WEB_RELEASE goes up with every
 // web update (same number as the service worker cache, galio-vN in sw.js).
-const WEB_RELEASE = 164;
+const WEB_RELEASE = 165;
 const APP_VERSION_NAME = (()=>{
   let b=0; try{ b=parseInt(localStorage.getItem('galio_app_build')||'0',10)||0; }catch(e){}
   const base = b>=7 ? '1.6' : b>=6 ? '1.5' : b>0 ? '1.4' : '1.6'; // a plain browser tab runs the latest
