@@ -2299,6 +2299,23 @@ async function handleVoucherPhoto(file, side){
     if(side === 'back'){ f.backData = out; }
     else { f.docData = out; f.docMime = 'image/jpeg'; f.docFileName = file.name || 'kuponas.jpg'; f.docStoragePath = null; }
     state.voucherScanned = false;
+    // Front first: ask about the other side, then read both at once. Back added: read right away.
+    if(state.voucherEditId){
+      // editing: photos are just replaced, nothing is read automatically
+    }else if(side === 'front' && !f.backData){
+      state.appDialog = {
+        title: 'Kita kupono pusė',
+        message: 'Ar kitoje kupono pusėje yra galiojimo data ar kodas? Jei taip, nufotografuokite ir ją.',
+        okText: 'Nufotografuoti',
+        onOk: () => { state._vfSide = 'back'; document.getElementById('vfPhotoInput')?.click(); },
+        supportText: 'Ne, nuskaityti',
+        supportAction: 'cancel',
+        onCancel: () => setTimeout(scanVoucher, 0),
+        align: 'center',
+      };
+    }else if(f.docData || f.backData){
+      setTimeout(scanVoucher, 0);
+    }
     render();
   }catch(e){ toast('Nepavyko apdoroti nuotraukos'); }
 }
@@ -2738,7 +2755,7 @@ function renderSettings(){
 // Play app version comes from its build (?app=N); a plain browser tab always runs the latest web build.
 // Version shown to users: <Android app version>.<web release>. WEB_RELEASE goes up with every
 // web update (same number as the service worker cache, galio-vN in sw.js).
-const WEB_RELEASE = 167;
+const WEB_RELEASE = 168;
 const APP_VERSION_NAME = (()=>{
   let b=0; try{ b=parseInt(localStorage.getItem('galio_app_build')||'0',10)||0; }catch(e){}
   const base = b>=7 ? '1.6' : b>=6 ? '1.5' : b>0 ? '1.4' : '1.6'; // a plain browser tab runs the latest
