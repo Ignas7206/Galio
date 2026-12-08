@@ -1240,6 +1240,7 @@ function _doRender(){
 
   nav.style.display='flex';
   if(state.view!=='settings') state.settingsSheet=null;
+  if(state.view!=='voucher-detail' && state.view!=='voucher-form'){ state.voucherUnlocked=null; state.voucherReveal=null; }
   if(state.view!=='admin-users') state.adminUserSheet=null;
   let html='';
   let viewKey = state.view;
@@ -2219,7 +2220,7 @@ function renderVoucherForm(){
         <div class="form-field"><label>Kupono kodas</label><input type="text" id="vf_code" maxlength="100" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Jei kupone yra kodas" value="${esc(f.voucherCode)}" /></div>
         <div class="form-field"><label>PIN</label><input type="text" id="vf_pin" maxlength="30" autocomplete="off" inputmode="numeric" spellcheck="false" placeholder="Jei yra" value="${esc(f.voucherPin)}" /></div>
       </div>
-      <p style="font-size:13px;color:var(--text3);margin:-6px 2px 14px;line-height:1.4">Kodas ir PIN kortelėje rodomi paslėpti, atidengiami paspaudus.</p>
+      <p style="font-size:13px;color:var(--text3);margin:-6px 2px 14px;line-height:1.4">Kodas ir PIN kortelėje rodomi paslėpti. Atidengti juos galėsite tik patvirtinę pirštu, veidu ar telefono užrakto kodu.</p>
       <p class="form-label-section">Nuotrauka</p>
       <div class="item-photo-area">${photo}<input type="file" id="vfPhotoInput" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" style="display:none" /></div>
       <p class="form-label-section">Pastabos</p>
@@ -2400,6 +2401,47 @@ function deleteVoucher(){
     render();
   }, {okText:'Ištrinti', align:'center'});
 }
+// Before a voucher code or PIN is shown: the phone's own fingerprint / face / screen-lock
+// check (WebAuthn, platform authenticator). Registered once per device; nothing is sent to a
+// server. Without a screen lock the phone itself is open to anyone, so the code is just shown.
+const voucherCredKey = () => 'galio_voucher_cred_' + (state.user?.uid||'');
+let _voucherLockFails = 0;
+async function confirmVoucherOwner(){
+  try{
+    if(!window.PublicKeyCredential || !(await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable())) return true;
+  }catch(e){ return true; }
+  const challenge = crypto.getRandomValues(new Uint8Array(32));
+  let stored = null;
+  try{ stored = localStorage.getItem(voucherCredKey()); }catch(e){}
+  try{
+    if(stored){
+      const id = Uint8Array.from(atob(stored), c=>c.charCodeAt(0));
+      await navigator.credentials.get({ publicKey:{ challenge, allowCredentials:[{ type:'public-key', id, transports:['internal'] }], userVerification:'required', timeout:60000 } });
+    }else{
+      const cred = await navigator.credentials.create({ publicKey:{
+        challenge, rp:{ name:'Galio' },
+        user:{ id:new TextEncoder().encode(state.user.uid).slice(0,64), name:state.user.email||'Galio', displayName:'Galio kuponai' },
+        pubKeyCredParams:[{ type:'public-key', alg:-7 }, { type:'public-key', alg:-257 }],
+        authenticatorSelection:{ authenticatorAttachment:'platform', userVerification:'required', residentKey:'discouraged' },
+        timeout:60000, attestation:'none',
+      } });
+      try{ localStorage.setItem(voucherCredKey(), btoa(String.fromCharCode(...new Uint8Array(cred.rawId)))); }catch(e){}
+    }
+    _voucherLockFails = 0;
+    return true;
+  }catch(e){
+    // The saved key may have been removed from the phone: after two failures, set it up again next time.
+    if(stored && ++_voucherLockFails >= 2){ try{ localStorage.removeItem(voucherCredKey()); }catch(_){} _voucherLockFails = 0; }
+    toast('Tapatybė nepatvirtinta, kodas neparodytas');
+    return false;
+  }
+}
+async function unlockVoucher(){
+  if(state.voucherUnlocked === state.voucherSelected) return true;
+  if(!(await confirmVoucherOwner())) return false;
+  state.voucherUnlocked = state.voucherSelected;
+  return true;
+}
 function attachVoucherEvents(on, onAll){
   onAll('[data-listtab]','click',e=>{
     state.listTab = e.currentTarget.dataset.listtab; rememberListTab();
@@ -2411,7 +2453,7 @@ function attachVoucherEvents(on, onAll){
     state.voucherStatusFilter = state.voucherStatusFilter===k ? null : k;
     render();
   });
-  onAll('.card[data-vid]','click',e=>{ state.voucherSelected = e.currentTarget.dataset.vid; state.voucherReveal = null; state.view = 'voucher-detail'; render(); });
+  onAll('.card[data-vid]','click',e=>{ state.voucherSelected = e.currentTarget.dataset.vid; state.voucherReveal = null; state.voucherUnlocked = null; state.view = 'voucher-detail'; render(); });
   on('voucherSearch','input',e=>{ state.voucherSearch = e.target.value; filterVoucherCards(); });
   if(document.getElementById('voucherSearch')) filterVoucherCards();
   on('voucherAddEmptyBtn','click',()=>startVoucher(null));
@@ -2430,14 +2472,15 @@ function attachVoucherEvents(on, onAll){
   }
   if(state.view === 'voucher-detail'){
     const v = (state.vouchers||[]).find(x=>x.id===state.voucherSelected);
-    on('vdBack','click',()=>{ state.voucherReveal=null; state.view='list'; render(); });
-    on('vdEdit','click',()=>{ state.voucherReveal=null; startVoucher(state.voucherSelected); });
+    on('vdBack','click',()=>{ state.voucherReveal=null; state.voucherUnlocked=null; state.view='list'; render(); });
+    on('vdEdit','click',async ()=>{ if(!(v?.voucherCode || v?.voucherPin) || await unlockVoucher()){ state.voucherReveal=null; startVoucher(state.voucherSelected); } });
     on('vdUsed','click',toggleVoucherUsed);
     on('vdDelete','click',deleteVoucher);
     on('vPhoto','click',()=>{ if(v?.docUrl && canViewDoc(v)){ state.lightbox = v.docUrl; render(); } });
-    onAll('[data-vreveal]','click',e=>{ const k = `${state.voucherSelected}:${e.currentTarget.dataset.vreveal}`; state.voucherReveal = state.voucherReveal===k ? null : k; render(); });
+    onAll('[data-vreveal]','click',async e=>{ const k = `${state.voucherSelected}:${e.currentTarget.dataset.vreveal}`; if(state.voucherReveal===k){ state.voucherReveal=null; render(); return; } if(!(await unlockVoucher())) return; state.voucherReveal = k; render(); });
     onAll('[data-vcopy]','click',async e=>{
       const val = e.currentTarget.dataset.vcopy==='pin' ? v?.voucherPin : v?.voucherCode;
+      if(!(await unlockVoucher())) return;
       try{ await navigator.clipboard.writeText(val||''); toast('Nukopijuota ✓'); }catch(err){ toast('Nepavyko nukopijuoti'); }
     });
   }
@@ -2563,7 +2606,7 @@ function renderSettings(){
 // Play app version comes from its build (?app=N); a plain browser tab always runs the latest web build.
 // Version shown to users: <Android app version>.<web release>. WEB_RELEASE goes up with every
 // web update (same number as the service worker cache, galio-vN in sw.js).
-const WEB_RELEASE = 157;
+const WEB_RELEASE = 158;
 const APP_VERSION_NAME = (()=>{
   let b=0; try{ b=parseInt(localStorage.getItem('galio_app_build')||'0',10)||0; }catch(e){}
   const base = b>=7 ? '1.6' : b>=6 ? '1.5' : b>0 ? '1.4' : '1.6'; // a plain browser tab runs the latest
