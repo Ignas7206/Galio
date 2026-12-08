@@ -100,7 +100,8 @@ service cloud.firestore {
                                  'notifyEnabled','docUrl','docMime','docFileName','docStoragePath',
                                  'returnDeadline','notifyDays','notifyReturnDays','notifyRepeatDays',
                                  'returnDays','itemPhotoUrl','itemPhotoMime','itemPhotoFileName','itemPhotoStoragePath',
-                                 'searchTags','searchTagsFor'])
+                                 'searchTags','searchTagsFor',
+                                 'kind','amount','voucherCode','voucherPin','validUntil','used','usedAt'])
                     && (!('searchTags' in request.resource.data) || (request.resource.data.searchTags is string
                         && request.resource.data.searchTags.size() <= 400));
 
