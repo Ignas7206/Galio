@@ -1231,6 +1231,7 @@ window._appStartNewItem = (mode) => {
     showAppDialog('Dokumentų limitas pasiektas', `Nemokamame plane galima turėti iki ${FREE_DOC_LIMIT} dokumentų. Su Premium galėsite prisegti ir matyti visus čekius.`, '', {hideSupport:true});
     return;
   }
+  state.pickerStep = mode ? 'purchase' : 'kind';
   startNewItem(mode);
   if(mode==='photo'){ renderSync(); requestAnimationFrame(()=>document.getElementById('docInput')?.click()); }
   else render();
@@ -1724,8 +1725,21 @@ function renderPicker(){
   const docLimitReached = !canAttachNewDoc();
   const offline = !state.online;
 
+  if(state.pickerStep !== 'purchase') return `<div class="picker-page">
+    <div class="page-header-sm"><button class="back-btn" id="backBtn"><i class="ti ti-x"></i></button><h2>Ką pridėti?</h2></div>
+    <div class="picker-cards">
+      <button class="picker-card" id="kindPurchase">
+        <div class="picker-icon" style="background:var(--accent-bg)"><i class="ti ti-shield-check" style="color:var(--accent)"></i></div>
+        <div><h3>Pirkinį</h3><p>Prekė su garantija ir grąžinimo terminu.</p></div>
+      </button>
+      <button class="picker-card" id="kindVoucher">
+        <div class="picker-icon" style="background:var(--orange-bg)"><i class="ti ti-gift" style="color:var(--orange)"></i></div>
+        <div><h3>Dovanų kuponą</h3><p>Kuponas su kodu ir galiojimo data.</p></div>
+      </button>
+    </div>
+  </div>`;
   return`<div class="picker-page">
-    <div class="page-header-sm"><button class="back-btn" id="backBtn"><i class="ti ti-x"></i></button><h2>Nauja garantija</h2></div>
+    <div class="page-header-sm"><button class="back-btn" id="pickerKindBack"><i class="ti ti-arrow-left"></i></button><h2>Naujas pirkinys</h2></div>
     <div class="picker-cards">
       <button class="picker-card" id="modePhoto">
         <div class="picker-icon" style="background:var(--accent-bg)"><i class="ti ti-camera" style="color:var(--accent)"></i></div>
@@ -1734,10 +1748,6 @@ function renderPicker(){
       <button class="picker-card" id="modeManual">
         <div class="picker-icon" style="background:var(--green-bg)"><i class="ti ti-pencil" style="color:var(--green)"></i></div>
         <div><h3>Įvesti rankiniu būdu</h3><p>Patys įrašykite prekę, garantijos pabaigą ir grąžinimo datą.</p></div>
-      </button>
-      <button class="picker-card" id="modeVoucher">
-        <div class="picker-icon" style="background:var(--orange-bg)"><i class="ti ti-gift" style="color:var(--orange)"></i></div>
-        <div><h3>Dovanų kuponas</h3><p>Išsaugokite kuponą su kodu ir galiojimo data.</p></div>
       </button>
     </div>
     ${canShareToGalio() && !offline ? `<p class="picker-share-tip"><i class="ti ti-share"></i>Dokumentus iš el. pašto ar kitų programėlių galite perduoti per <b>„Bendrinti“ → Galio</b></p>` : ''}
@@ -2575,7 +2585,9 @@ function attachVoucherEvents(on, onAll){
   on('voucherSearch','input',e=>{ state.voucherSearch = e.target.value; filterVoucherCards(); });
   if(document.getElementById('voucherSearch')) filterVoucherCards();
   on('voucherAddEmptyBtn','click',()=>startVoucher(null));
-  on('modeVoucher','click',()=>{ discardPendingAdd(); startVoucher(null); });
+  on('kindVoucher','click',()=>{ discardPendingAdd(); startVoucher(null); });
+  on('kindPurchase','click',()=>{ state.pickerStep='purchase'; render(); });
+  on('pickerKindBack','click',()=>{ state.pickerStep='kind'; render(); });
 
   if(state.view === 'voucher-form'){
     const f = state.voucherForm;
@@ -2726,7 +2738,7 @@ function renderSettings(){
 // Play app version comes from its build (?app=N); a plain browser tab always runs the latest web build.
 // Version shown to users: <Android app version>.<web release>. WEB_RELEASE goes up with every
 // web update (same number as the service worker cache, galio-vN in sw.js).
-const WEB_RELEASE = 165;
+const WEB_RELEASE = 167;
 const APP_VERSION_NAME = (()=>{
   let b=0; try{ b=parseInt(localStorage.getItem('galio_app_build')||'0',10)||0; }catch(e){}
   const base = b>=7 ? '1.6' : b>=6 ? '1.5' : b>0 ? '1.4' : '1.6'; // a plain browser tab runs the latest
@@ -6578,6 +6590,7 @@ async function analyzeDoc(b64,mime, runId=state.analysisRunId){
 
 GRIEŽTOS TAISYKLĖS (svarbiausia):
 0. Pirmiausia nuspręsk, ar nuotraukoje apskritai yra pirkimo dokumentas (čekis, sąskaita, užsakymo patvirtinimas, banko išrašas, garantinis talonas). Jei ne (pvz. žmonės, nuogumas, gyvūnai, peizažas, asmenukė, bet kuri kita nuotrauka) – isPurchaseDocument=false, items=[], visi kiti laukai null, nieko neaprašinėk.
+   Jei tai dovanų kuponas ar dovanų kortelė (ne pirkimo čekis) – isGiftVoucher=true ir isPurchaseDocument=false; kitais atvejais isGiftVoucher=false.
 1. NIEKADA negalvok/nespėliok informacijos, kurios nematai dokumente. Jei laukas neaiškus ar nematomas – grąžink null, NE spėjimą.
 2. Pavadinimą imk TIK iš dokumento teksto (prekės eilutės), niekada negalvok pavadinimo iš konteksto ar nuojautos.
 3. Jei dokumente NĖRA pardavėjo pavadinimo/rekvizitų (pvz. nufotografuota tik dalis čekio) – shop lauke grąžink null, neišgalvok parduotuvės pavadinimo.
@@ -6590,6 +6603,7 @@ GRIEŽTOS TAISYKLĖS (svarbiausia):
 Grąžink TIK JSON be markdown, šios struktūros:
 {
   "isPurchaseDocument": true,
+  "isGiftVoucher": false,
   "shop": "parduotuvės/pardavėjo pavadinimas arba null jei nematomas dokumente",
   "purchaseDate": "YYYY-MM-DD arba null",
   "returnDays": "grąžinimo terminas dienomis, pvz. 14 arba 30, arba null jei dokumente nematomas",
@@ -6618,13 +6632,24 @@ Jei items sąraše nieko neradai (pvz. visiškai neįskaitoma), grąžink tušč
     if(res.status===429){let m='Pasiektas nuskaitymų limitas';try{m=(await res.json()).error||m;}catch(e){}toast(m,6000);return;}
     if(!res.ok)return;
 
-    await chargeAiUsageNow();
-    if(!stillCurrent()) return;
-    state.pendingAiCharge = false;
-
     const data=await res.json();
     if(!stillCurrent()) return;
     const p=JSON.parse((data.content||[]).map(c=>c.text||'').join('').replace(/```json|```/g,'').trim());
+
+    // A gift voucher (e.g. shared from email): move the photo to a new voucher and read it there.
+    if(p.isGiftVoucher===true && state.form.docData && state.form.docMime!=='application/pdf'){
+      const photo = state.form.docData;
+      discardPendingAdd();
+      startVoucher(null);
+      state.voucherForm.docData = photo; state.voucherForm.docMime = 'image/jpeg'; state.voucherForm.docFileName = 'kuponas.jpg';
+      toast('Tai dovanų kuponas – perkelta į kuponus', 4000);
+      setTimeout(scanVoucher, 300);
+      return;
+    }
+
+    await chargeAiUsageNow();
+    if(!stillCurrent()) return;
+    state.pendingAiCharge = false;
 
     // Not a purchase document (a selfie, a random or inappropriate photo): drop the image so it
     // is never attached to the entry or uploaded to Galio storage.
