@@ -2136,7 +2136,7 @@ function voucherBadge(v){
 function voucherThumb(v){
   const doc = entryDoc(v);
   if(doc.docUrl && !canViewDoc(v)) return lockedDocHtml(true);
-  if(doc.docUrl) return `<img class="card-thumb" src="${esc(doc.docUrl)}" alt="" loading="lazy" />`;
+  // The photo shows the code, so the list shows an icon instead.
   return `<div class="card-icon" style="background:var(--accent-bg)"><i class="ti ti-gift" style="color:var(--accent)"></i></div>`;
 }
 function listTabsHtml(){
@@ -2236,9 +2236,8 @@ function renderVoucherForm(){
       <p class="form-label-section">Kodas</p>
       <div class="form-section">
         <div class="form-field"><label>Kupono kodas</label><input type="text" id="vf_code" maxlength="100" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Jei kupone yra kodas" value="${esc(f.voucherCode)}" /></div>
-        <div class="form-field"><label>Kupono PIN</label><input type="text" id="vf_pin" maxlength="30" autocomplete="off" inputmode="numeric" spellcheck="false" placeholder="Jei kuponui yra PIN (dažnai reikia perkant internetu)" value="${esc(f.voucherPin)}" /></div>
       </div>
-      <p style="font-size:13px;color:var(--text3);margin:-6px 2px 14px;line-height:1.4">Kupono kodas ir PIN Galio rodomi paslėpti. Atidengti juos galėsite patvirtinę pirštu, veidu ar telefono užrakto kodu.</p>
+      <p style="font-size:13px;color:var(--text3);margin:-6px 2px 14px;line-height:1.4">Kodas ir kupono nuotrauka Galio rodomi uždengti. Atidengti juos galėsite patvirtinę pirštu, veidu ar telefono užrakto kodu.</p>
       <p class="form-label-section">Nuotrauka</p>
       <div class="item-photo-area">${photo}<input type="file" id="vfPhotoInput" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" style="display:none" /></div>
       <p class="form-label-section">Pastabos</p>
@@ -2351,14 +2350,20 @@ function renderVoucherDetail(){
   const doc = entryDoc(v);
   const photo = !doc.docUrl ? '' : !canViewDoc(v)
     ? `<div class="detail-section" style="margin-top:14px"><div class="media-label">Kupono nuotrauka</div>${lockedDocHtml(false)}</div>`
-    : `<div class="detail-section" style="margin-top:14px"><div class="media-label">Kupono nuotrauka</div><img src="${esc(doc.docUrl)}" id="vPhoto" class="detail-media-img" alt="" style="cursor:pointer" /></div>`;
+    : state.voucherUnlocked === v.id
+    ? `<div class="detail-section" style="margin-top:14px"><div class="media-label">Kupono nuotrauka</div><img src="${esc(doc.docUrl)}" id="vPhoto" class="detail-media-img" alt="" style="cursor:pointer" /></div>`
+    : `<div class="detail-section" style="margin-top:14px"><div class="media-label">Kupono nuotrauka</div>
+        <button type="button" id="vPhotoShow" style="position:relative;display:block;width:100%;padding:0;border:none;border-radius:var(--radius);overflow:hidden;background:var(--bg2);cursor:pointer">
+          <img src="${esc(doc.docUrl)}" alt="" style="display:block;width:100%;max-height:220px;object-fit:cover;filter:blur(22px) brightness(.7);transform:scale(1.15)" />
+          <span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:8px;color:#fff;font-size:15px;font-weight:600"><i class="ti ti-eye" style="font-size:20px"></i>Rodyti nuotrauką</span>
+        </button></div>`;
   const rows = [
     {i:'ti-building-store', l:'Parduotuvė', v:v.shop||'—'},
     ...(amount ? [{i:'ti-cash', l:'Suma', v:amount}] : []),
     {i:'ti-calendar-due', l:'Galioja iki', v:v.validUntil ? fmtDate(v.validUntil) : 'Nenurodyta'},
     ...(v.used && v.usedAt ? [{i:'ti-circle-check', l:'Panaudotas', v:fmtDate(String(v.usedAt).slice(0,10))}] : []),
   ].map(r=>`<div class="detail-row"><i class="ti ${r.i}"></i><span class="dr-label">${esc(r.l)}</span><span class="dr-val">${esc(r.v)}</span></div>`).join('');
-  const codes = voucherCodeRow('Kodas', v.voucherCode, 'code', v.id) + voucherCodeRow('Kupono PIN', v.voucherPin, 'pin', v.id);
+  const codes = voucherCodeRow('Kodas', v.voucherCode, 'code', v.id) + voucherCodeRow('PIN', v.voucherPin, 'pin', v.id);
   return `<div>
     <div class="page-header-sm">
       <button class="back-btn" id="vdBack"><i class="ti ti-arrow-left"></i></button>
@@ -2480,7 +2485,7 @@ function attachVoucherEvents(on, onAll){
   if(state.view === 'voucher-form'){
     const f = state.voucherForm;
     const bind = (id, key) => on(id, 'input', e=>{ f[key] = e.target.value; const b=document.getElementById('vfSave'); if(b) b.disabled = !f.shop.trim() || state.voucherSaving; });
-    bind('vf_shop','shop'); bind('vf_amount','amount'); bind('vf_validUntil','validUntil'); bind('vf_code','voucherCode'); bind('vf_pin','voucherPin'); bind('vf_notes','notes');
+    bind('vf_shop','shop'); bind('vf_amount','amount'); bind('vf_validUntil','validUntil'); bind('vf_code','voucherCode'); bind('vf_notes','notes');
     on('vf_validUntil','change',e=>{ f.validUntil = e.target.value; });
     on('vfPhotoBtn','click',()=>document.getElementById('vfPhotoInput')?.click());
     on('vfPhotoInput','change',e=>{ const file = e.target.files?.[0]; e.target.value=''; handleVoucherPhoto(file); });
@@ -2491,10 +2496,11 @@ function attachVoucherEvents(on, onAll){
   if(state.view === 'voucher-detail'){
     const v = (state.vouchers||[]).find(x=>x.id===state.voucherSelected);
     on('vdBack','click',()=>{ state.voucherReveal=null; state.voucherUnlocked=null; state.view='list'; render(); });
-    on('vdEdit','click',async ()=>{ if(!(v?.voucherCode || v?.voucherPin) || await unlockVoucher()){ state.voucherReveal=null; startVoucher(state.voucherSelected); } });
+    on('vdEdit','click',async ()=>{ if(!(v?.voucherCode || v?.voucherPin || v?.docUrl) || await unlockVoucher()){ state.voucherReveal=null; startVoucher(state.voucherSelected); } });
     on('vdUsed','click',toggleVoucherUsed);
     on('vdDelete','click',deleteVoucher);
-    on('vPhoto','click',()=>{ if(v?.docUrl && canViewDoc(v)){ state.lightbox = v.docUrl; render(); } });
+    on('vPhoto','click',()=>{ if(v?.docUrl && canViewDoc(v) && state.voucherUnlocked===v.id){ state.lightbox = v.docUrl; render(); } });
+    on('vPhotoShow','click',async ()=>{ if(await unlockVoucher()) render(); });
     onAll('[data-vreveal]','click',async e=>{ const k = `${state.voucherSelected}:${e.currentTarget.dataset.vreveal}`; if(state.voucherReveal===k){ state.voucherReveal=null; render(); return; } if(!(await unlockVoucher())) return; state.voucherReveal = k; render(); });
     onAll('[data-vcopy]','click',async e=>{
       const val = e.currentTarget.dataset.vcopy==='pin' ? v?.voucherPin : v?.voucherCode;
@@ -2624,7 +2630,7 @@ function renderSettings(){
 // Play app version comes from its build (?app=N); a plain browser tab always runs the latest web build.
 // Version shown to users: <Android app version>.<web release>. WEB_RELEASE goes up with every
 // web update (same number as the service worker cache, galio-vN in sw.js).
-const WEB_RELEASE = 163;
+const WEB_RELEASE = 164;
 const APP_VERSION_NAME = (()=>{
   let b=0; try{ b=parseInt(localStorage.getItem('galio_app_build')||'0',10)||0; }catch(e){}
   const base = b>=7 ? '1.6' : b>=6 ? '1.5' : b>0 ? '1.4' : '1.6'; // a plain browser tab runs the latest
