@@ -338,10 +338,10 @@ function ltProductNominative(n){
   return ltCount(n, 'prekė', 'prekės', 'prekių');
 }
 function ltSavingProducts(n){
-  return Number(n) === 1 ? 'Saugoma 1 prekė...' : `Saugomos ${n} ${ltProductNominative(n)}...`;
+  return Number(n) === 1 ? 'Saugoma 1 prekė...' : `${ltProductNominative(n)==='prekės'?'Saugomos':'Saugoma'} ${n} ${ltProductNominative(n)}...`;
 }
 function ltSavedProducts(n){
-  return Number(n) === 1 ? 'Išsaugota 1 prekė ✓' : `Išsaugotos ${n} ${ltProductNominative(n)} ✓`;
+  return Number(n) === 1 ? 'Išsaugota 1 prekė ✓' : `${ltProductNominative(n)==='prekės'?'Išsaugotos':'Išsaugota'} ${n} ${ltProductNominative(n)} ✓`;
 }
 function extractPriceFromNotes(notes=''){
   const m = String(notes || '').match(/(?:^|\n)Kaina:\s*([^\n]+)/i);
@@ -372,7 +372,7 @@ function returnBadgeHtml(deadline){
   const d = daysLeft(deadline);
   if(d===null)return '';
   if(d<0)return '';
-  const label = d===0 ? 'Grąžinti šiandien' : d<=3 ? `Grąžinti liko ${d}d.` : `Grąžinti ${d}d.`;
+  const label = d===0 ? 'Grąžinti šiandien' : d<=3 ? `Grąžinti liko ${d} d.` : `Grąžinti ${d} d.`;
   return `<span class="badge" style="background:rgba(59,130,246,.16);color:#60a5fa">${label}</span>`;
 }
 function returnLineHtml(deadline){
@@ -406,7 +406,7 @@ function confirmExpiredTerms({warrantyEnd, returnDeadline, label='Šios prekės'
   if(isExpiredDate(returnDeadline)){
     showAppDialog(
       'Garantija dar galioja ✓',
-      `Grąžinti prekės nebegalima (terminas baigėsi ${fmtDate(returnDeadline)}), bet garantija dar galioja. Įrašą išsaugosime ir priminsime, kol ji nesibaigė.`,
+      `Grąžinti prekės nebegalima (terminas baigėsi ${fmtDate(returnDeadline)}), bet garantija dar galioja. Įrašas bus išsaugotas, o priminimą gausite, kol garantija dar galioja.`,
       '',
       {hideSupport:true, align:'center', onOk:onProceed}
     );
@@ -531,7 +531,7 @@ function reportProblem(message){
   sendErrorReport(message, 'pranešimas vartotojui');
   showAppDialog('Kažkas nepavyko', `${message}
 
-Apie šią klaidą automatiškai pranešėme Galio komandai.`, '', {hideSupport:true, align:'center'});
+Apie šią klaidą Galio komanda informuota automatiškai.`, '', {hideSupport:true, align:'center'});
 }
 window.addEventListener('error', e => { if(e?.message) sendErrorReport(`${e.message} @${(e.filename||'').split('/').pop()}:${e.lineno||''}`, 'window.onerror'); });
 window.addEventListener('unhandledrejection', e => { const r=e?.reason; sendErrorReport(`promise: ${r?.code||''} ${r?.message||r}`, 'unhandledrejection'); });
@@ -649,7 +649,7 @@ function maybeShowReturnFeatureIntro(existingUserDoc=false){
   localStorage.setItem(seenKey,'1');
   state.appDialog = {
     title: 'Nauja: grąžinimo terminai',
-    message: 'Pirk internetu ramiau. Nuskenuok dokumentą, o Galio parodys konkrečią datą iki kada dar gali grąžinti prekę ir leis pasirinkti priminimą prieš terminą.',
+    message: 'Pirkite internetu ramiau. Nuskenuokite dokumentą, o Galio parodys konkrečią datą, iki kada dar galite grąžinti prekę, ir leis pasirinkti priminimą prieš terminą.',
     supportDraft: '',
     hideSupport: true,
   };
@@ -712,7 +712,7 @@ document.addEventListener('DOMContentLoaded', ()=>{
           <p style="font-size:16px;font-weight:600;color:var(--text1)">Nepavyko prisijungti</p>
           <p style="font-size:14px;color:var(--text2)">Patikrinkite interneto ryšį ir bandykite iš naujo</p>
           <button onclick="location.reload()" style="background:var(--accent);color:#fff;border:none;border-radius:12px;padding:12px 28px;font-size:15px;font-weight:600;cursor:pointer">Bandyti iš naujo</button>
-          <button onclick="window.__galioResetCache && window.__galioResetCache()" style="background:none;border:none;color:var(--accent);font-size:14px;cursor:pointer">Išvalyti talpyklą ir perkrauti</button>
+          <button onclick="window.__galioResetCache && window.__galioResetCache()" style="background:none;border:none;color:var(--accent);font-size:14px;cursor:pointer">Išvalyti talpyklą ir įkelti iš naujo</button>
           <p style="font-size:11px;color:var(--text3);word-break:break-word;max-width:320px">Užstrigo: ${esc(window.__galioBootStep||'?')}${(window.__galioErrors||[]).length ? '<br>'+(window.__galioErrors||[]).slice(-3).map(esc).join('<br>') : ''}</p>
         </div>`;
     }
@@ -731,7 +731,7 @@ function startAnalyzeWatchdog(){
       // toast importuojamas vėliau, naudojam tiesioginį DOM
       const t = document.createElement('div');
       t.className = 'toast';
-      t.textContent = 'Nuskaitymas užtruko per ilgai — bandykite dar kartą';
+      t.textContent = 'Nuskaitymas užtruko per ilgai – bandykite dar kartą';
       document.body.appendChild(t);
       setTimeout(()=>t.remove(), 4000);
     }
@@ -775,7 +775,7 @@ onAuthStateChanged(auth, async (user)=>{
     // mistake it for "my data is gone", when really nothing was deleted;
     // they just need to log back in with the new password.
     if(wasLoggedIn && !state._intentionalLogout){
-      state.authInfo='Prisijunkite iš naujo — jūsų duomenys saugūs ir niekur nedingo.';
+      state.authInfo='Prisijunkite iš naujo – jūsų duomenys saugūs ir niekur nedingo.';
     }
     state._intentionalLogout = false;
   }
@@ -1073,7 +1073,7 @@ async function doRegister(email,pwd,pwd2){
   try{
     const cred = await createUserWithEmailAndPassword(auth,email,pwd);
     await sendEmailVerification(cred.user);
-    state.authInfo='Paskyra sukurta! Patikrinkite el. paštą patvirtinimui.';
+    state.authInfo='Paskyra sukurta! Patikrinkite el. paštą ir patvirtinkite paskyrą.';
     state.authEmail='';
   }catch(e){
     state.authError=friendlyAuthError(e.code);
@@ -1106,7 +1106,7 @@ async function doReset(email){
   state.authError='';state.authInfo='';
   if(!email){state.authError='Įveskite el. paštą';render();return;}
   state.authBusy=true;render();
-  try{ await sendPasswordResetEmail(auth,email); state.authInfo='Slaptažodžio atstatymo nuoroda išsiųsta į el. paštą'; }
+  try{ await sendPasswordResetEmail(auth,email); state.authInfo='Slaptažodžio atkūrimo nuoroda išsiųsta į el. paštą'; }
   catch(e){ state.authError=friendlyAuthError(e.code); }
   state.authBusy=false;render();
 }
@@ -1299,12 +1299,12 @@ function onboardSlides(){
   const ic = { bg:'var(--accent-bg)', color:'var(--accent)' };
   const share = canShareToGalio();
   return [
-    { ...ic, icon:'ti-scan', title:'Nufotografuok čekį', text:'Galio pats atpažįsta prekę, parduotuvę ir datas iš nuotraukos ar PDF – per kelias sekundes.' },
+    { ...ic, icon:'ti-scan', title:'Nufotografuokite čekį', text:'Galio pats atpažįsta prekę, parduotuvę ir datas iš nuotraukos ar PDF – per kelias sekundes.' },
     share
-      ? { ...ic, icon:'ti-share', title:'Sąskaitos iš el. pašto', text:'Laiške ar galerijoje pasirink „Bendrinti“ → Galio – įrašas bus užpildytas automatiškai.' }
-      : { ...ic, icon:'ti-device-laptop', title:'Sąskaita kompiuteryje?', text:'Atidaryk ją ekrane ir nufotografuok telefonu – Galio perskaito ir ekrano nuotrauką.' },
-    { ...ic, icon:'ti-rotate-2', title:'Nepražiopsok grąžinimo', text:'Galio parodo tikslią datą, iki kada gali grąžinti prekę, ir primena prieš terminą.' },
-    { ...ic, icon:'ti-shield-check', title:'Garantija po ranka', text:'Visi čekiai vienoje vietoje. Priminsime ir prieš baigiantis garantijai.' },
+      ? { ...ic, icon:'ti-share', title:'Sąskaitos iš el. pašto', text:'Laiške ar galerijoje pasirinkite „Bendrinti“ → Galio – įrašas bus užpildytas automatiškai.' }
+      : { ...ic, icon:'ti-device-laptop', title:'Sąskaita kompiuteryje?', text:'Atidarykite ją ekrane ir nufotografuokite telefonu – Galio perskaito ir ekrano nuotrauką.' },
+    { ...ic, icon:'ti-rotate-2', title:'Nepražiopsokite grąžinimo', text:'Galio parodo tikslią datą, iki kada galite grąžinti prekę, ir primena prieš terminą.' },
+    { ...ic, icon:'ti-shield-check', title:'Garantija po ranka', text:'Visi čekiai vienoje vietoje. Priminimą gausite ir prieš baigiantis garantijai.' },
   ];
 }
 function renderOnboarding(){
@@ -1393,7 +1393,7 @@ function attachLightboxEvents(){
 function renderAuth(){
   const m=state.authMode;
   return`<div class="login-wrap"><div class="login-card">
-    <div class="login-logo"><img src="icon-192.png" alt="" width="72" height="72" style="border-radius:18px;display:block;margin:0 auto 12px"><h1>Galio</h1><p>${m==='register'?'Susikurkite paskyrą':m==='reset'?'Atstatykite slaptažodį':'Prisijunkite'}</p></div>
+    <div class="login-logo"><img src="icon-192.png" alt="" width="72" height="72" style="border-radius:18px;display:block;margin:0 auto 12px"><h1>Galio</h1><p>${m==='register'?'Susikurkite paskyrą':m==='reset'?'Atkurkite slaptažodį':'Prisijunkite'}</p></div>
 
     ${m!=='reset'?`<button id="googleBtn" class="login-btn" style="background:var(--bg3);color:var(--text);display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:8px" ${state.authBusy?'disabled':''}>
       <svg width="18" height="18" viewBox="0 0 18 18"><path fill="#4285F4" d="M17.64 9.2c0-.64-.06-1.25-.16-1.84H9v3.48h4.84c-.21 1.12-.84 2.07-1.79 2.71v2.26h2.9c1.7-1.56 2.68-3.87 2.68-6.61z"/><path fill="#34A853" d="M9 18c2.43 0 4.47-.8 5.96-2.18l-2.9-2.26c-.81.54-1.84.86-3.06.86-2.35 0-4.34-1.59-5.05-3.72H.96v2.33C2.44 15.98 5.48 18 9 18z"/><path fill="#FBBC05" d="M3.95 10.7c-.18-.54-.28-1.11-.28-1.7s.1-1.16.28-1.7V4.97H.96A8.99 8.99 0 0 0 0 9c0 1.45.35 2.83.96 4.03l2.99-2.33z"/><path fill="#EA4335" d="M9 3.58c1.32 0 2.51.45 3.44 1.35l2.58-2.58C13.46.89 11.43 0 9 0 5.48 0 2.44 2.02.96 4.97l2.99 2.33C4.66 5.17 6.65 3.58 9 3.58z"/></svg>
@@ -1419,7 +1419,7 @@ function renderAuth(){
     ${state.authInfo?`<p class="login-info">${esc(state.authInfo)}</p>`:''}
 
     <button id="authSubmit" class="login-btn" ${state.authBusy?'disabled':''}>
-      ${state.authBusy?'Prašome palaukti...':m==='register'?'Sukurti paskyrą':m==='reset'?'Siųsti nuorodą':'Prisijungti'}
+      ${state.authBusy?'Palaukite...':m==='register'?'Sukurti paskyrą':m==='reset'?'Siųsti nuorodą':'Prisijungti'}
     </button>
 
     ${m==='login'?`<div class="login-switch"><button id="toReset">Pamiršote slaptažodį?</button></div>`:''}
@@ -1764,7 +1764,7 @@ function renderPicker(){
       </button>
     </div>
     ${canShareToGalio() && !offline ? `<p class="picker-share-tip"><i class="ti ti-share"></i>Dokumentus iš el. pašto ar kitų programėlių galite perduoti per <b>„Bendrinti“ → Galio</b></p>` : ''}
-    ${aiExhausted?`<div class="plan-banner" style="margin:0 16px 16px"><i class="ti ti-sparkles"></i><div class="pb-text">Išnaudojote ${AI_FREE_USES} nemokamus nuskaitymus. Atsinaujinkite į Premium.</div><button id="upgradeBtn3">Premium</button></div>`:''}
+    ${aiExhausted?`<div class="plan-banner" style="margin:0 16px 16px"><i class="ti ti-sparkles"></i><div class="pb-text">Išnaudojote ${AI_FREE_USES} nemokamus nuskaitymus. Užsisakykite Premium.</div><button id="upgradeBtn3">Premium</button></div>`:''}
   </div>`;
 }
 
@@ -1813,7 +1813,7 @@ function renderAdd(){
 
   const multiItemBanner = state.aiMultiItems.length>0 ? `<div class="plan-banner" style="background:var(--accent-bg);margin-bottom:14px">
     <i class="ti ti-list-details" style="color:var(--accent)"></i>
-    <div class="pb-text" style="color:var(--text)">Šiame čekyje rasta dar <b style="color:var(--accent)">${state.aiMultiItems.length}</b> prekė(-ių). Išsaugokite šią, tada pridėkite kitas be pakartotinio skenavimo.</div>
+    <div class="pb-text" style="color:var(--text)">Šiame čekyje rasta dar <b style="color:var(--accent)">${state.aiMultiItems.length}</b> ${ltProductNominative(state.aiMultiItems.length)}. Išsaugokite šią, tada pridėkite kitas be pakartotinio skenavimo.</div>
     <button id="nextMultiItemBtn">Kita prekė</button>
   </div>` : '';
 
@@ -2072,7 +2072,7 @@ function renderDetail(){
   const reminderText = !hasReminderTarget
     ? 'Aktyvių terminų nėra'
     : globalNotifyOff && item.notifyEnabled !== false && itemHasNotifDays
-    ? 'Pranešimai išjungti — įjunkite Nustatymuose'
+    ? 'Pranešimai išjungti – įjunkite Nustatymuose'
     : remindersOn
     ? [
         warrantyNotifs.length ? `Garantija: ${warrantyNotifs.map(d=>d===1?'1 d.':d===7?'1 sav.':d===30?'1 mėn.':d+' d.').join(', ')}` : '',
@@ -2523,7 +2523,7 @@ function renderVoucherDetail(){
     ${photo}
     <div class="detail-section" style="margin-top:14px"><div class="detail-rows">${rows}</div></div>
     ${v.notes ? `<div class="detail-section"><div class="notes-card"><div class="nc-label">Pastabos</div><p>${esc(v.notes)}</p></div></div>` : ''}
-    <div class="detail-section"><button class="save-btn" id="vdUsed" style="${v.used?'background:var(--bg2);color:var(--text)':''}">${v.used ? 'Grąžinti į galiojančius' : 'Pažymėti panaudotu'}</button></div>
+    <div class="detail-section"><button class="save-btn" id="vdUsed" style="${v.used?'background:var(--bg2);color:var(--text)':''}">${v.used ? 'Grąžinti į galiojančius' : 'Pažymėti kaip panaudotą'}</button></div>
     <div class="detail-section"><button class="delete-btn" id="vdDelete"><i class="ti ti-trash"></i>Ištrinti kuponą</button></div>
     <div style="height:8px"></div>
   </div>`;
@@ -2545,7 +2545,7 @@ async function toggleVoucherUsed(){
   if(!v) return;
   try{
     const ok = await updateVoucherFields(v, v.used ? { used:false, usedAt:null } : { used:true, usedAt:today() });
-    if(ok) toast(v.used ? 'Kuponas vėl galioja' : 'Pažymėta kaip panaudotas ✓');
+    if(ok) toast(v.used ? 'Kuponas vėl galioja' : 'Pažymėtas kaip panaudotas ✓');
   }catch(e){ toast('Nepavyko išsaugoti. ' + (e.message||'')); }
   render();
 }
@@ -2692,7 +2692,7 @@ function renderSettings(){
     ? '<i class="ti ti-shield-check" style="font-size:15px"></i> Administratorius'
     : isPremium
       ? '<i class="ti ti-crown" style="font-size:15px"></i> Premium narys'
-      : `Nemokamas planas · ${state.items.length} įrašų`;
+      : `Nemokamas planas · ${state.items.length} ${ltCount(state.items.length, 'įrašas', 'įrašai', 'įrašų')}`;
 
   const keepM = keepExpiredMonths();
   const keepLabel = (EXPIRED_KEEP_OPTIONS.find(o=>o[0]===keepM)||[])[1] || '';
@@ -2786,7 +2786,7 @@ function renderSettings(){
 // Play app version comes from its build (?app=N); a plain browser tab always runs the latest web build.
 // Version shown to users: <Android app version>.<web release>. WEB_RELEASE goes up with every
 // web update (same number as the service worker cache, galio-vN in sw.js).
-const WEB_RELEASE = 169;
+const WEB_RELEASE = 170;
 const APP_VERSION_NAME = (()=>{
   let b=0; try{ b=parseInt(localStorage.getItem('galio_app_build')||'0',10)||0; }catch(e){}
   const base = b>=7 ? '1.6' : b>=6 ? '1.5' : b>0 ? '1.4' : '1.6'; // a plain browser tab runs the latest
@@ -3056,13 +3056,13 @@ function moveNotifReminder(kind, day, nextKind){
 function renderPremium(){
   const feats = [
     { icon:'ti-bell-ringing', color:'var(--accent)', title:'Automatiniai priminimai',
-      text:'Priminimai prieš garantijos pabaigą ir grąžinimo terminą — net kai programėlė uždaryta.' },
+      text:'Priminimai prieš garantijos pabaigą ir grąžinimo terminą – net kai programėlė uždaryta.' },
     { icon:'ti-cloud', color:'#3b9eff', title:'Galio saugykla',
       text:'Įrašai nepririšti prie vieno įrenginio ir gali veikti automatiniai priminimai.' },
     { icon:'ti-sparkles', color:'#f5a623', title:`${PREMIUM_MONTHLY_LIMIT} čekių atpažinimų per mėnesį`,
       text:`Nufotografuokite čekį – Galio pats užpildys prekes ir terminus. Iki ${PREMIUM_MONTHLY_LIMIT} atpažinimų ir ${PREMIUM_SEARCH_MONTHLY_LIMIT} gamintojo garantijos patikrinimų per mėnesį (nemokamai – ${AI_FREE_USES}).` },
     { icon:'ti-device-mobile', color:'#34c759', title:'Prieiga iš visų įrenginių',
-      text:'Prarastas ar pakeistas įrenginys — jūsų garantijos nedingsta kartu su juo.' },
+      text:'Prarastas ar pakeistas įrenginys – jūsų garantijos nedingsta kartu su juo.' },
   ];
   return `<div>
     <div class="page-header-sm">
@@ -3200,7 +3200,7 @@ async function buyPremium(sku){
     if(result.ok){
       toast('✓ Premium įjungtas. Ačiū!', 5000);
     }else{
-      showAppDialog('Pirkimas nepatvirtintas', `${result.error}. Jei pinigai nuskaičiuoti, paspauskite „Atkurti pirkimą“ arba parašykite mums.`, '', {});
+      showAppDialog('Pirkimas nepatvirtintas', `${result.error}. Jei pinigai nurašyti, paspauskite „Atkurti pirkimą“ arba parašykite mums.`, '', {});
     }
   }catch(e){
     if(e?.name !== 'AbortError'){ console.warn('Purchase failed', e); toast('Pirkimas nepavyko – bandykite dar kartą'); }
@@ -3238,14 +3238,14 @@ function renderContact(){
     <div style="padding:48px 24px;text-align:center">
       <i class="ti ti-circle-check" style="font-size:48px;color:var(--green)"></i>
       <p style="font-size:16px;font-weight:600;margin:16px 0 8px">Žinutė išsiųsta!</p>
-      <p style="font-size:14px;color:var(--text2);margin:0 0 24px">Atsakysime į <strong>${state.user?.email||''}</strong> kuo greičiau.</p>
+      <p style="font-size:14px;color:var(--text2);margin:0 0 24px">Atsakymą gausite adresu <strong>${state.user?.email||''}</strong> kuo greičiau.</p>
       <div style="display:flex;justify-content:center">
         <button class="save-btn" id="contactBackBtn2" style="width:auto;max-width:260px;padding:16px 32px;margin:0">Grįžti</button>
       </div>
     </div>
     ` : `
     <div style="padding:16px">
-      <p style="font-size:14px;color:var(--text2);margin:0 0 20px">Turite klausimą ar problemą? Parašykite mums — atsakysime el. paštu.</p>
+      <p style="font-size:14px;color:var(--text2);margin:0 0 20px">Turite klausimą ar problemą? Parašykite mums – atsakymą gausite el. paštu.</p>
       <p class="form-label-section" style="margin:0 0 6px">El. paštas</p>
       <div class="form-section" style="margin:0 0 12px;padding:12px 14px">
         <input id="contactEmail" type="email" placeholder="jusu@pastas.lt" style="width:100%;background:none;border:none;outline:none;font-size:15px;color:var(--text1);box-sizing:border-box"
@@ -3308,7 +3308,7 @@ function renderMultiSelect(){
         <span style="font-size:12px;font-weight:700;color:var(--text3);line-height:1">${idx+1}</span>
       </div>
       <div style="flex:1;min-width:0">
-        <div style="font-size:12px;color:var(--text3);font-weight:600;margin-bottom:5px">${idx+1} prekė</div>
+        <div style="font-size:12px;color:var(--text3);font-weight:600;margin-bottom:5px">Prekė ${idx+1}</div>
         <input class="multi-name-input" data-midx="${idx}" value="${esc(item.name)}" placeholder="Prekės pavadinimas" style="width:100%;background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:8px 10px;font-size:15px;font-weight:600;color:${dimmed?'var(--text3)':'var(--text)'};outline:none" onclick="event.stopPropagation()" />
         <div style="font-size:13px;color:var(--text3);margin-top:2px;display:flex;align-items:center;gap:6px">
           ${item.category?`<span>${esc(item.category)}</span>`:''}
@@ -3328,7 +3328,7 @@ function renderMultiSelect(){
   return `<div style="display:flex;flex-direction:column;height:100vh;overflow:hidden">
     <div style="padding:12px 16px 10px;border-bottom:0.5px solid var(--border);background:var(--bg);text-align:center">
       <div style="font-size:14px;font-weight:600;color:var(--text)">${esc(r.shop||'')}</div>
-      <div style="font-size:12px;color:var(--text3);margin-top:2px">${r.purchaseDate?fmtDate(r.purchaseDate):''} · Pasirinkite ką išsaugoti</div>
+      <div style="font-size:12px;color:var(--text3);margin-top:2px">${r.purchaseDate?fmtDate(r.purchaseDate):''} · Pasirinkite, ką išsaugoti</div>
     </div>
     <div style="flex:1;overflow-y:auto;padding-bottom:80px">
       <div style="background:var(--card);border-radius:var(--radius);margin:12px 16px;overflow:hidden">
@@ -3573,7 +3573,7 @@ function renderAdminStats(mode='stats'){
                 <div style="font-size:15px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(u.email)}</div>
                 <div style="font-size:14px;color:${planColor};margin-top:3px;font-weight:600">${planLabel}${isAdminUser && kind!=='admin'?' · Administratorius':''}${u.premiumExpiresMs&&isPremiumPlan?` <span style="color:var(--text3);font-weight:400">iki ${fmtDate(u.premiumExpiresMs)}</span>`:''}</div>
                 <div style="font-size:13px;color:var(--text2);margin-top:4px">Aktyvus ${adminWhen(u.lastActiveMs)}${u.lastSeenMs?'':' <span title="Dar neatnaujino programėlės – laikas apytikslis">≈</span>'} · registr. ${fmtDate(u.createdMs)}</div>
-                <div style="font-size:12px;color:var(--text3);margin-top:3px;line-height:1.35">${u.itemCount||0} įrašų · ${u.storageMode==='cloud'?'saugykloje':'įrenginyje'} · ${how}${u.emailVerified?'':' · nepatvirtintas'}${u.hasPush?' · push':''}${aiInfo}${u.firstPromoCode?` · kodas <b style="color:var(--text2);font-family:monospace">${esc(u.firstPromoCode)}</b>`:''} · ID ${esc((u.uid||'').slice(0,8))}</div>
+                <div style="font-size:12px;color:var(--text3);margin-top:3px;line-height:1.35">${u.itemCount||0} ${ltCount(u.itemCount||0, 'įrašas', 'įrašai', 'įrašų')} · ${u.storageMode==='cloud'?'saugykloje':'įrenginyje'} · ${how}${u.emailVerified?'':' · nepatvirtintas'}${u.hasPush?' · push':''}${aiInfo}${u.firstPromoCode?` · kodas <b style="color:var(--text2);font-family:monospace">${esc(u.firstPromoCode)}</b>`:''} · ID ${esc((u.uid||'').slice(0,8))}</div>
               </div>
               <i class="ti ti-chevron-right" style="color:var(--text3);font-size:16px;margin-top:2px"></i>
             </div>
@@ -3634,7 +3634,7 @@ function renderAdminStats(mode='stats'){
     ${section('Įrankiai')}
     <div class="form-section" style="margin:0 16px 10px;padding:0">
       <button class="settings-row tappable" id="adminUsersBtn" style="width:100%;background:none;border:none;text-align:left;color:inherit">
-        <i class="ti ti-users row-icon" style="color:var(--accent)"></i><span class="settings-row-label">Vartotojai<small>${users.length} paskyros · paieška, filtrai, kortelės</small></span><i class="ti ti-chevron-right" style="color:var(--text3)"></i>
+        <i class="ti ti-users row-icon" style="color:var(--accent)"></i><span class="settings-row-label">Vartotojai<small>${users.length} ${ltCount(users.length, 'paskyra', 'paskyros', 'paskyrų')} · paieška, filtrai, kortelės</small></span><i class="ti ti-chevron-right" style="color:var(--text3)"></i>
       </button>
       <button class="settings-row tappable" id="adminSimBtn" style="width:100%;background:none;border:none;text-align:left;color:inherit">
         <i class="ti ti-flask row-icon" style="color:var(--green)"></i><span class="settings-row-label">Scenarijai ir laiškai<small>Išbandyti Premium pabaigą, saugojimą ir laiškus su bandomąja paskyra</small></span><i class="ti ti-chevron-right" style="color:var(--text3)"></i>
@@ -3795,7 +3795,7 @@ function renderAdminSimPage(){
     <div style="height:12px"></div>
     <div style="margin:0 16px 16px;padding:14px;background:var(--bg2);border-radius:var(--radius)">
       <div style="font-size:16px;font-weight:600">Bandomoji paskyra</div>
-      <div style="font-size:13px;color:var(--text2);margin-top:4px;line-height:1.45">Scenarijus serveryje nustato tikrą paskyros būseną ir iš karto paleidžia tas pačias naktines užduotis. Pranešimai ir laiškai ateina iš tikrųjų. Prisijunkite ta paskyra kitame naršyklės lange ar telefone ir matysite tai, ką matytų vartotojas. Bandomąja paskyrą pažymite Vartotojų sąraše, jos kortelėje.</div>
+      <div style="font-size:13px;color:var(--text2);margin-top:4px;line-height:1.45">Scenarijus serveryje nustato tikrą paskyros būseną ir iš karto paleidžia tas pačias naktines užduotis. Pranešimai ir laiškai ateina iš tikrųjų. Prisijunkite ta paskyra kitame naršyklės lange ar telefone ir matysite tai, ką matytų vartotojas. Bandomąją paskyrą pažymite Vartotojų sąraše, jos kortelėje.</div>
       ${testers.length ? `<div style="display:flex;align-items:center;gap:10px;margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--bg)">
           <i class="ti ti-flask" style="color:var(--green)"></i><b style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis">${esc(testers[0].email)}</b>
           <button class="sim-unmark" data-uid="${esc(testers[0].uid)}" style="background:none;border:none;color:var(--red);font-size:13px;font-weight:600;cursor:pointer">Nuimti žymę</button></div>`
@@ -4597,7 +4597,7 @@ async function sendContactMessage(){
   const message = (msgEl?.value||'').trim();
 
   if(!email || !message){
-    state.contactError = 'Prašome užpildyti el. paštą ir žinutę.';
+    state.contactError = 'Užpildykite el. paštą ir žinutę.';
     render(); return;
   }
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){
@@ -4806,9 +4806,9 @@ async function saveNotifSettings(skip=false){
       // The chosen days/dates ARE saved — only the push delivery itself
       // isn't set up — so this must not read like a plain success toast.
       const reasonText = pushBlockedReason==='denied'
-        ? 'Pranešimai šiam įrenginiui užblokuoti. Įjunkite juos telefono/naršyklės nustatymuose, kad priminimai pasiektų.'
+        ? 'Pranešimai šiam įrenginiui užblokuoti. Įjunkite juos telefono/naršyklės nustatymuose, kad priminimai jus pasiektų.'
         : pushBlockedReason==='unsupported'
-        ? 'Šis naršyklė ar įrenginys nepalaiko pranešimų. Terminus matysite programėlėje, bet priminimo negausite.'
+        ? 'Ši naršyklė ar įrenginys nepalaiko pranešimų. Terminus matysite programėlėje, bet priminimo negausite.'
         : pushBlockedReason==='offline'
         ? 'Nėra interneto ryšio, todėl pranešimai kol kas neįjungti. Prisijungę iš naujo atidarykite priminimus.'
         : 'Nepavyko įjungti pranešimų šiame įrenginyje. Laikai išsaugoti, bet priminimo galite negauti.';
@@ -4844,7 +4844,7 @@ async function testNotification(){
       const reasonText = pushResult.reason==='denied'
         ? 'Pranešimai užblokuoti šiam įrenginiui. Įjunkite juos naršyklės/telefono nustatymuose šiai svetainei.'
         : pushResult.reason==='unsupported'
-        ? 'Šis naršyklė ar įrenginys nepalaiko push pranešimų.'
+        ? 'Ši naršyklė ar įrenginys nepalaiko push pranešimų.'
         : 'Nepavyko gauti leidimo. Įjunkite pranešimus naršyklės nustatymuose šiai svetainei.';
       showAppDialog('Nepavyko',reasonText,'',{hideSupport:true});
       return;
@@ -4875,7 +4875,7 @@ async function testNotification(){
     const tempPayload = {
       name: '🔔 TESTAS (galima trinti)', category:'Kita', shop:'Galio testas',
       purchaseDate: today(), warrantyEnd: tomorrow, warrantyMonths: 0,
-      docType:'Kvitas / čekis', docNumber:'', notes:'Automatinis notifikacijų testas',
+      docType:'Kvitas / čekis', docNumber:'', notes:'Automatinis pranešimų testas',
       notifyEnabled:true, notifyDays:[1], notifyReturnDays:[], notifyRepeatDays:null,
       returnDeadline:null, docUrl:null, docMime:null, docFileName:null, docStoragePath:null,
       createdAt: serverTimestamp(),
@@ -4899,15 +4899,15 @@ async function testNotification(){
     const emailLine = !em ? '' : em.emailed
       ? `
 
-El. laiškas išsiųstas: ${em.to}. Jei nematote – patikrinkite šlamšto aplanką.`
+El. laiškas išsiųstas: ${em.to}. Jei nematote, patikrinkite šlamšto aplanką.`
       : `
 
 El. laiškas neišsiųstas: ${em.reason}.`;
     if(data.sent>0){
-      showAppDialog('Testas pavyko ✓',`Serveris išsiuntė ${data.sent} pranešimą. Patikrinkite notifikacijų juostą — turėtų pasirodyti "Garantija baigiasi — rytoj". Jei matote — visa grandinė veikia.${emailLine}`,'',{hideSupport:true});
+      showAppDialog('Testas pavyko ✓',`Serveris išsiuntė pranešimų: ${data.sent}. Patikrinkite pranešimų juostą – turėtų pasirodyti „Garantija baigiasi – rytoj“. Jei matote, visa grandinė veikia.${emailLine}`,'',{hideSupport:true});
     }else{
       const reason = data.details?.[0]?.reason || data.reason || 'nežinoma priežastis';
-      showAppDialog(em?.emailed?'Laiškas išsiųstas ✓':'Testas neišsiuntė',`Push pranešimas neišsiųstas. Priežastis: ${reason}. Jei rašo "no fcmToken" — pirma įjunkite pranešimus (bandykite testą dar kartą).${emailLine}`,'',{hideSupport:true});
+      showAppDialog(em?.emailed?'Laiškas išsiųstas ✓':'Testas neišsiuntė',`Push pranešimas neišsiųstas. Priežastis: ${reason}. Jei rašo „no fcmToken“, pirma įjunkite pranešimus (bandykite testą dar kartą).${emailLine}`,'',{hideSupport:true});
     }
   }catch(e){
     console.warn('Test error:', e);
@@ -5032,12 +5032,12 @@ async function finishUpdateItem(){
   if(isCloud && !state.online){
     offlineDialog(
       'Įrašui išsaugoti reikia interneto',
-      'Šis įrašas laikomas Galio saugykloje. Pakeitimus galėsime išsaugoti, kai vėl bus interneto ryšys.'
+      'Šis įrašas laikomas Galio saugykloje. Pakeitimus galėsite išsaugoti, kai vėl bus interneto ryšys.'
     );
     return;
   }
   if(isCloud && !isPremiumUser()){
-    showAppDialog('Reikia Premium', 'Prieš redaguojant Galio saugykloje saugomus įrašus atnaujinkite Premium arba perkelkite įrašus į šį įrenginį.', '');
+    showAppDialog('Reikia Premium', 'Prieš redaguodami Galio saugykloje saugomus įrašus atnaujinkite Premium arba perkelkite įrašus į šį įrenginį.', '');
     return;
   }
   const payload = {
@@ -5114,7 +5114,7 @@ async function finishSaveItem(){
   if(isCloud && !state.online){
     offlineDialog(
       'Įrašui išsaugoti reikia interneto',
-      'Dabar nėra interneto ryšio, todėl negalime išsaugoti į Galio saugyklą. Prisijunkite prie interneto arba nustatymuose pasirinkite „Tik šiame įrenginyje“.'
+      'Dabar nėra interneto ryšio, todėl įrašo negalima išsaugoti Galio saugykloje. Prisijunkite prie interneto arba nustatymuose pasirinkite „Tik šiame įrenginyje“.'
     );
     return;
   }
@@ -5312,7 +5312,7 @@ async function saveMultiItems(){
   }else if(expiredReturn.length){
     showAppDialog(
       'Garantijos dar galioja ✓',
-      `Grąžinti prekių nebegalima (terminas baigėsi ${fmtDate(returnDeadlineForReceipt)}), bet garantijos dar galioja. Įrašus išsaugosime ir priminsime, kol jos nesibaigė.`,
+      `Grąžinti prekių nebegalima (terminas baigėsi ${fmtDate(returnDeadlineForReceipt)}), bet garantijos dar galioja. Įrašai bus išsaugoti, o priminimus gausite, kol jos nesibaigs.`,
       '',
       {hideSupport:true, align:'center', onOk: finishSaveMultiItems}
     );
@@ -5330,7 +5330,7 @@ async function finishSaveMultiItems(){
   if(isCloud && !state.online){
     offlineDialog(
       'Įrašams išsaugoti reikia interneto',
-      'Šie įrašai būtų saugomi Galio saugykloje. Juos galėsime išsaugoti, kai vėl bus interneto ryšys.'
+      'Šie įrašai būtų saugomi Galio saugykloje. Juos galėsite išsaugoti, kai vėl bus interneto ryšys.'
     );
     return;
   }
@@ -5362,7 +5362,7 @@ async function finishSaveMultiItems(){
       );
       return;
     }
-    if(!state._remindersChosen) toast(`Praleista ${duplicates.length} jau išsaugota ${duplicates.length===1?'prekė':'prekės'}`);
+    if(!state._remindersChosen) toast(`Praleista jau išsaugotų prekių: ${duplicates.length}`);
   }
   // Reminders are chosen before saving, over the product list (same as a single item).
   if(isCloud && !state._remindersChosen){
@@ -5431,7 +5431,7 @@ async function finishSaveMultiItems(){
       sharedDocMeta = {docUrl:url, docMime:r.docMime, docFileName:r.docFileName||null, docStoragePath:path};
     }catch(e){
       console.warn('Shared document upload failed:',e);
-      toast('Dokumento nepavyko prisegti, bet prekes dar bandome išsaugoti');
+      toast('Dokumento nepavyko prisegti, bet prekes dar bandoma išsaugoti');
     }
   }
 
@@ -5673,7 +5673,7 @@ function handleQrResult(text){
   }
   if(!foundDate && !foundAmount){
     state.form.docNumber = text.slice(0,100);
-    toast('QR nuskaitytas, bet datos neatpažinau – patikrinkite duomenis rankiniu būdu');
+    toast('QR nuskaitytas, bet datos nepavyko atpažinti – patikrinkite duomenis rankiniu būdu');
   } else {
     toast('QR duomenys įkelti ✓');
   }
@@ -5915,7 +5915,7 @@ function handleDoc(e){
   const isPdf=file.type==='application/pdf';
   const isImg=ALLOWED_IMG.includes(file.type);
   if(!isPdf&&!isImg){state.docError='Leidžiami formatai: JPG, PNG, WebP, HEIC, PDF';render();return;}
-  if(isPdf&&file.size>MAX_PDF){state.docError=`PDF per didelis (max 5MB, jūsų: ${fmtSize(file.size)})`;render();return;}
+  if(isPdf&&file.size>MAX_PDF){state.docError=`PDF per didelis (daugiausia 5 MB, jūsų: ${fmtSize(file.size)})`;render();return;}
   // NOTE: for images we deliberately do NOT reject based on the original
   // file size here. Modern phone cameras routinely produce 10-20MB photos
   // (especially HEIC/4K), but compressImage() below brings any of them
@@ -5927,7 +5927,7 @@ function handleDoc(e){
   // 20MB just to avoid the browser choking on something absurd, but the
   // real, user-facing limit is enforced post-compression instead.
   const MAX_ORIGINAL_IMG = 20*1024*1024;
-  if(isImg&&file.size>MAX_ORIGINAL_IMG){state.docError=`Failas per didelis (max 20MB, jūsų: ${fmtSize(file.size)})`;render();return;}
+  if(isImg&&file.size>MAX_ORIGINAL_IMG){state.docError=`Failas per didelis (daugiausia 20 MB, jūsų: ${fmtSize(file.size)})`;render();return;}
   state.docError='';
 
   (async()=>{
@@ -5937,7 +5937,7 @@ function handleDoc(e){
       // hard browser limitation, not a bug we can silently work around.
       // Tell the user exactly what's happening and how to fix it, rather
       // than a generic "failed to process" message.
-      state.docError='HEIC formato nuotraukos šioje naršyklėje nepalaikomos. Telefono Nustatymuose → Kamera → Formatai pasirinkite "Suderinamas" (JPEG), arba naudokite Safari naršyklę (jei iPhone su naujausia iOS).';
+      state.docError='HEIC formato nuotraukos šioje naršyklėje nepalaikomos. Telefono Nustatymuose → Kamera → Formatai pasirinkite „Suderinamas“ (JPEG) arba naudokite Safari naršyklę (jei iPhone su naujausia iOS).';
       render();
       return;
     }
@@ -6040,7 +6040,7 @@ function proceedWithFile(file, isPdf){
         console.warn('Image processing failed:', err);
         clearAnalyzeWatchdog();
         state.analyzing=false;
-        state.docError='Nepavyko apdoroti nuotraukos — pabandykite dar kartą arba kitą failą (jei tai HEIC formatas, pakeiskite kameros nustatymus į JPEG)';render();
+        state.docError='Nepavyko apdoroti nuotraukos – pabandykite dar kartą arba kitą failą (jei tai HEIC formatas, pakeiskite kameros nustatymus į JPEG)';render();
       }
     }
   };
@@ -6235,7 +6235,7 @@ async function toggleStorageMode(){
 
   const confirmMsg = wantsCloud
     ? `Perkelti įrašus į Galio saugyklą?\n\nTaip galės veikti automatiniai priminimai, o įrašus pasieksite bet kuriame įrenginyje prisijungę prie savo paskyros.`
-    : `Palikti įrašus tik šiame telefone?\n\nJūsų ${allEntries().length} įrašai nebebus matomi kituose įrenginiuose, o automatiniai priminimai neveiks.`;
+    : `Palikti įrašus tik šiame telefone?\n\nJūsų įrašai (${allEntries().length}) nebebus matomi kituose įrenginiuose, o automatiniai priminimai neveiks.`;
   showConfirmDialog(
     wantsCloud ? 'Perkelti į Galio saugyklą?' : 'Laikyti tik įrenginyje?',
     confirmMsg,
@@ -6456,7 +6456,7 @@ async function runStorageMigration(wantsCloud){
       attachItemsListener(state.user.uid);
     }
     state.storageError = '';
-    const docWord = ltCount(docMoveFailures, 'dokumentą ar nuotrauką', 'dokumentus ar nuotraukas', 'dokumentų ar nuotraukų');
+    const docWord = ltCount(docMoveFailures, 'dokumento ar nuotraukos', 'dokumentų ar nuotraukų', 'dokumentų ar nuotraukų');
     const failureMessage = wantsCloud
       ? `Įrašai perkelti į Galio saugyklą, bet ${docMoveFailures} ${docWord} perkelti nepavyko. Patikrinkite įrašus.`
       : retainedRemoteDocs
@@ -6537,7 +6537,7 @@ async function performDeleteAccount(){
   try{ await deleteDoc(doc(db,'users',uid)); }catch(e){ cleanupFailed = true; }
 
   if(cleanupFailed){
-    toast('Nepavyko pilnai ištrinti duomenų – bandykite vėliau dar kartą');
+    toast('Nepavyko visiškai ištrinti duomenų – bandykite vėliau dar kartą');
     return; // don't delete the Auth account if cleanup was incomplete,
             // otherwise any leftover docs become permanently unreachable
   }
@@ -6604,7 +6604,7 @@ async function analyzeDoc(b64,mime, runId=state.analysisRunId){
     return;
   }
   if(!isPremium && usesLeft<=0){
-    toast(`Išnaudojote ${AI_FREE_USES} nemokamus nuskaitymus. Atsinaujinkite į Premium.`);
+    toast(`Išnaudojote ${AI_FREE_USES} nemokamus nuskaitymus. Užsisakykite Premium.`);
     return;
   }
 
@@ -6744,7 +6744,7 @@ Jei items sąraše nieko neradai (pvz. visiškai neįskaitoma), grąžink tušč
       const dup = state.items.find(i=>
         (p.docNumber && i.docNumber && i.docNumber===p.docNumber && i.name?.toLowerCase()===items[0].name?.toLowerCase()) ||
         (i.name?.toLowerCase()===items[0].name?.toLowerCase() && i.purchaseDate && i.purchaseDate===p.purchaseDate));
-      if(dup) toast('Panašus įrašas jau yra — patikrinkite ar ne dublikatas');
+      if(dup) toast('Panašus įrašas jau yra – patikrinkite, ar tai ne dublikatas');
     }else{
       state.aiNameReview = false;
       const warrantyCount = items.filter(i=>i.warrantyApplies!==false).length;
