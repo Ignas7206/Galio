@@ -2183,14 +2183,17 @@ function renderVoucherList(b){
     const st = voucherStatus(v);
     const amount = fmtAmount(v.amount);
     const text = normalizeSearchText([v.shop, v.name, v.amount, v.notes].filter(Boolean).join(' '));
-    return `<button class="card${st==='expiring'?' urgent-warn':''}" data-vid="${esc(v.id)}" data-text="${esc(text)}" style="${st==='used'||st==='expired'?'opacity:.6':''}">
+    return `<div class="swipe-wrap" data-swipe-id="${esc(v.id)}" data-text="${esc(text)}">
+      <div class="swipe-delete-bg"><i class="ti ti-trash"></i></div>
+      <button class="card${st==='expiring'?' urgent-warn':''}" data-vid="${esc(v.id)}" style="${st==='used'||st==='expired'?'opacity:.6':''}">
       ${voucherThumb(v)}
       <div class="card-body">
         <div class="card-top"><span class="card-name">${esc(v.shop||v.name)}</span>${voucherBadge(v)}</div>
         <div class="card-sub">${amount ? esc(amount) : 'Dovanų kuponas'}</div>
         ${v.validUntil ? `<div class="card-date"><i class="ti ti-calendar" style="font-size:14px"></i>Iki ${fmtDate(v.validUntil)}</div>` : ''}
       </div>
-    </button>`;
+    </button>
+    </div>`;
   }).join('');
   const empty = (state.loadingItems && !all.length) ? '' : !all.length ? `<div class="empty-state">
       <div class="empty-icon"><i class="ti ti-gift"></i></div>
@@ -2215,13 +2218,14 @@ function renderVoucherList(b){
 }
 function filterVoucherCards(){
   const q = searchTerms(state.voucherSearch||'');
-  document.querySelectorAll('.card[data-vid]').forEach(c=>{
+  document.querySelectorAll('.swipe-wrap[data-text]').forEach(c=>{
     const t = c.dataset.text || '';
     c.style.display = !q.length || q.every(w=>t.includes(w)) ? '' : 'none';
   });
 }
 
 function startVoucher(editId, opts={}){
+  state.voucherScanMode = !!opts.scan;
   const v = editId ? (state.vouchers||[]).find(x=>x.id===editId) : null;
   state.voucherForm = v ? {
     shop:v.shop||'', amount:v.amount||'', validUntil:v.validUntil||'', voucherCode:v.voucherCode||'', voucherPin:v.voucherPin||'', notes:v.notes||'',
@@ -2282,7 +2286,7 @@ function renderVoucherForm(){
     <div class="form-body">
       <p class="form-label-section">Nuotraukos</p>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${voucherPhotoSlot('front', f.docData)}${voucherPhotoSlot('back', f.backData)}</div>
-      <input type="file" id="vfPhotoInput" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" style="display:none" />
+      <input type="file" id="vfPhotoInput" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" ${state.voucherScanMode?'capture="environment"':''} style="display:none" />
       ${scanBtn}
       <p style="font-size:13px;color:var(--text3);margin:10px 2px 16px;line-height:1.4">${newPhotos && !state.voucherScanned ? 'Parduotuvę, sumą, kodą ir datą užpildysime už jus – lieka tik patikrinti.' : 'Nufotografuokite kuponą arba įveskite duomenis patys.'}</p>
       <p class="form-label-section">Kuponas</p>
@@ -2549,8 +2553,8 @@ async function toggleVoucherUsed(){
   }catch(e){ toast('Nepavyko išsaugoti. ' + (e.message||'')); }
   render();
 }
-function deleteVoucher(){
-  const id = state.voucherSelected;
+function deleteVoucher(swipedId){
+  const id = typeof swipedId === 'string' ? swipedId : state.voucherSelected;
   showConfirmDialog('Ištrinti kuponą?', 'Kuponas ir jo nuotrauka bus visam laikui pašalinti.', async ()=>{
     const v = (state.vouchers||[]).find(x=>x.id===id);
     if(!v) return;
@@ -2622,7 +2626,7 @@ function attachVoucherEvents(on, onAll){
     state.voucherStatusFilter = state.voucherStatusFilter===k ? null : k;
     render();
   });
-  onAll('.card[data-vid]','click',e=>{ state.voucherSelected = e.currentTarget.dataset.vid; state.voucherReveal = null; state.voucherUnlocked = null; state.view = 'voucher-detail'; render(); });
+  onAll('.card[data-vid]','click',e=>{ if(state.swipe.justSwiped){ state.swipe.justSwiped=false; return; } state.voucherSelected = e.currentTarget.dataset.vid; state.voucherReveal = null; state.voucherUnlocked = null; state.view = 'voucher-detail'; render(); });
   on('voucherSearch','input',e=>{ state.voucherSearch = e.target.value; filterVoucherCards(); });
   if(document.getElementById('voucherSearch')) filterVoucherCards();
   on('voucherAddEmptyBtn','click',()=>openVoucherPicker());
@@ -2786,7 +2790,7 @@ function renderSettings(){
 // Play app version comes from its build (?app=N); a plain browser tab always runs the latest web build.
 // Version shown to users: <Android app version>.<web release>. WEB_RELEASE goes up with every
 // web update (same number as the service worker cache, galio-vN in sw.js).
-const WEB_RELEASE = 170;
+const WEB_RELEASE = 171;
 const APP_VERSION_NAME = (()=>{
   let b=0; try{ b=parseInt(localStorage.getItem('galio_app_build')||'0',10)||0; }catch(e){}
   const base = b>=7 ? '1.6' : b>=6 ? '1.5' : b>0 ? '1.4' : '1.6'; // a plain browser tab runs the latest
@@ -4072,7 +4076,7 @@ function attachEvents(){
     const w=card?card.offsetWidth:320;
     if(card) card.style.transition='';
     if(sw.dir==='x' && sw.currentX < -Math.max(120, w*0.45)){
-      setTimeout(()=>{ if(card)card.style.transform=''; deleteItem(id); },80);
+      setTimeout(()=>{ if(card)card.style.transform=''; (state.vouchers||[]).some(v=>v.id===id) ? deleteVoucher(id) : deleteItem(id); },80);
     } else if(card) card.style.transform='';
     state.swipe={id:null,startX:0,startY:0,currentX:0,dragging:false,dir:null,justSwiped:!!sw.justSwiped};
     // Swallow only the click that may follow this swipe, not the next real tap.
