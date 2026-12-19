@@ -944,9 +944,17 @@ function touchLastSeen(){
   updateDoc(doc(db,'users',state.user.uid), { lastSeenAt: serverTimestamp() }).catch(()=>{});
 }
 document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState === 'visible') touchLastSeen(); });
+// First time a user reaches a step (opened "+", scanned, saved...). Only the date of the first
+// time is kept, so the admin panel can show where people stop. Nothing about the entries is sent.
+const _stepsSent = new Set();
+function markStep(k){
+  if(!state.user || !state.userDoc || state.userDoc.steps?.[k] || _stepsSent.has(k)) return;
+  _stepsSent.add(k);
+  updateDoc(doc(db,'users',state.user.uid), { ['steps.'+k]: serverTimestamp() }).catch(()=>{});
+}
 function onlyLastSeenChanged(a, b){
   const keys = new Set([...Object.keys(a||{}), ...Object.keys(b||{})]);
-  keys.delete('lastSeenAt');
+  keys.delete('lastSeenAt'); keys.delete('steps');
   for(const k of keys){
     const x = a[k], y = b[k];
     if(x === y) continue;
@@ -1214,6 +1222,7 @@ window._appNav = (tab) => {
   state.view=tab; render();
 };
 window._appStartNewItem = (mode) => {
+  markStep('picker');
   if(!mode && state.listTab==='vouchers' && ['list','voucher-detail'].includes(state.view)){ openVoucherPicker(); return; }
   if(state.analyzing && state.view==='add'){
     requestAnalysisExit('list');
@@ -1272,7 +1281,7 @@ function _doRender(){
   else if(state.view==='voucher-detail') html=renderVoucherDetail();
   else if(state.view==='settings') html=renderSettings();
   else if(state.view==='contact')  html=renderContact();
-  else if(state.view==='premium')  html=renderPremium();
+  else if(state.view==='premium'){ html=renderPremium(); markStep('premium'); }
   else if(state.view==='multi-select') html=renderMultiSelect();
   else if(state.view==='admin-stats') html=renderAdminStats();
   else if(state.view==='admin-promo') html=renderAdminPromoPage();
@@ -2125,6 +2134,8 @@ function emptyVoucherForm(){ return { shop:'', amount:'', validUntil:'', voucher
 function setEntries(arr){
   state.items = arr.filter(i=>i.kind!=='voucher');
   state.vouchers = arr.filter(i=>i.kind==='voucher');
+  if(state.items.length) markStep('item');
+  if(state.vouchers.length) markStep('voucher');
 }
 function allEntries(){ return [...state.items, ...(state.vouchers||[])]; }
 // A voucher's photo is its own; warranties may share a receipt with another entry.
@@ -2790,7 +2801,7 @@ function renderSettings(){
 // Play app version comes from its build (?app=N); a plain browser tab always runs the latest web build.
 // Version shown to users: <Android app version>.<web release>. WEB_RELEASE goes up with every
 // web update (same number as the service worker cache, galio-vN in sw.js).
-const WEB_RELEASE = 171;
+const WEB_RELEASE = 172;
 const APP_VERSION_NAME = (()=>{
   let b=0; try{ b=parseInt(localStorage.getItem('galio_app_build')||'0',10)||0; }catch(e){}
   const base = b>=7 ? '1.6' : b>=6 ? '1.5' : b>0 ? '1.4' : '1.6'; // a plain browser tab runs the latest
@@ -3188,6 +3199,7 @@ async function verifyPurchaseToken(purchaseToken){
 
 async function buyPremium(sku){
   if(!state.user || state.play?.busy) return;
+  markStep('buy');
   if(!state.online){
     offlineDialog('Pirkimui reikia interneto','Prenumeratą galėsite įsigyti, kai bus interneto ryšys.');
     return;
@@ -3439,6 +3451,22 @@ function adminSlices(all, rangeDays){
       ['Turi Premium', users.filter(u => kind(u) !== 'free').length],
       ['Moka', paying.length],
     ],
+    stepsSince: Math.min(...users.map(u => Math.min(...Object.values(u.steps||{}).filter(Boolean))).filter(isFinite)),
+    steps: (() => {
+      const has = (u,k) => !!(u.steps||{})[k];
+      const back = u => u.lastSeenMs && u.createdMs && u.lastSeenMs - u.createdMs > 20*3600*1000;
+      return [
+        ['Užsiregistravo', n],
+        ['Paspaudė „+“', users.filter(u => has(u,'picker')).length],
+        ['Nuskaitė dokumentą', users.filter(u => has(u,'scan')).length],
+        ['Išsaugojo pirkinį', users.filter(u => has(u,'item') || u.itemCount > 0).length],
+        ['Išsaugojo kuponą', users.filter(u => has(u,'voucher')).length],
+        ['Grįžo kitą dieną ar vėliau', users.filter(back).length],
+        ['Atidarė Premium langą', users.filter(u => has(u,'premium')).length],
+        ['Spaudė „Pirkti“', users.filter(u => has(u,'buy')).length],
+        ['Moka', paying.length],
+      ];
+    })(),
     splits: [
       ['Prisijungia per Google', users.filter(u => (u.providers||[]).includes('google.com')).length],
       ['Saugo Galio saugykloje', users.filter(u => u.storageMode==='cloud').length],
@@ -3615,6 +3643,10 @@ function renderAdminStats(mode='stats'){
     ${section('Kelias iki mokėjimo', '% nuo visų')}
     <div class="form-section" style="margin:0 16px 16px;padding:4px 0">${adminBars(x.funnel, x.n)}</div>
 
+    ${section('Kur žmonės sustoja', '% nuo visų')}
+    <div class="form-section" style="margin:0 16px 8px;padding:4px 0">${adminBars(x.steps, x.n)}</div>
+    <div style="font-size:12px;color:var(--text3);margin:0 20px 16px;line-height:1.4">Žingsniai skaičiuojami ${isFinite(x.stepsSince) ? 'nuo ' + new Date(x.stepsSince).toLocaleDateString('lt-LT') : 'nuo šios versijos'} – kas tai darė anksčiau, čia nematyti.</div>
+
     ${section('Savaitinės grupės', 'pagal registracijos savaitę')}
     <div class="form-section" style="margin:0 16px 16px;overflow-x:auto">
       <table style="width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums">
@@ -3667,6 +3699,9 @@ function renderAdminUserSheet(){
     ['Paskutinį kartą atidarė', u.lastActiveMs ? `${fmtDT(u.lastActiveMs)} (${adminAgo(u.lastActiveMs)})${u.lastSeenMs?'':' – apytiksliai'}` : 'nežinoma'],
     ['Užsiregistravo', fmtDT(u.createdMs)],
     ['Įrašų', String(u.itemCount||0)],
+    ['Žingsniai', (() => { const L = {picker:'„+“', scan:'nuskaitė', item:'pirkinys', voucher:'kuponas', premium:'Premium langas', buy:'„Pirkti“'};
+      const e = Object.entries(u.steps||{}).filter(([k,t]) => L[k] && t).sort((a,b)=>a[1]-b[1]);
+      return e.length ? e.map(([k,t]) => `${L[k]} ${new Date(t).toLocaleDateString('lt-LT',{month:'2-digit',day:'2-digit'})}`).join(', ') : '—'; })()],
     ['Saugojimas', u.storageMode==='cloud' ? 'Galio saugykla' : 'Įrenginyje'],
     ['Prisijungimo būdas', (u.providers||[]).includes('google.com') ? 'Google' : 'El. paštas'],
     ['El. paštas patvirtintas', u.emailVerified ? 'Taip' : 'Ne'],
@@ -4982,6 +5017,7 @@ async function requestPushPermission(){
 
 async function chargeAiUsageNow(){
   if(!state.user) return;
+  markStep('scan');
   const isPremium = isPremiumUser();
   try{
     if(!isPremium){

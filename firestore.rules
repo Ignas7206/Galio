@@ -62,6 +62,14 @@ service cloud.firestore {
                       (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastSeenAt'])
                        && request.resource.data.lastSeenAt == request.time)
                       ||
+                      // First-time steps for the admin funnel: one new step at a time, never changed.
+                      (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['steps'])
+                       && request.resource.data.steps is map
+                       && request.resource.data.steps.size() <= 12
+                       && request.resource.data.steps.diff(resource.data.get('steps', {})).affectedKeys().size() == 1
+                       && request.resource.data.steps.diff(resource.data.get('steps', {})).addedKeys()
+                          .hasOnly(['picker','scan','item','voucher','premium','buy']))
+                      ||
                       (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['emailReminders'])
                        && request.resource.data.emailReminders is bool)
                       ||
